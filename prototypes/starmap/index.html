@@ -1,0 +1,817 @@
+<title>Lumen Starmap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a quiet instrument console floating over deep space
+   IDEA the star cluster is a lit diorama you hold; the UI is smoked glass at the edges
+   PICTURE full-screen WebGL cluster with lanes, territory glow and fleets
+   COLOUR near-black blue ground, ice ink, lane cyan/violet/gold, four faction hues
+   TYPE Saira Semi Condensed (labels, display) + Inter (text)
+   LAYOUT canvas fills the screen; title top-left, view tools bottom-left, Test bottom-right, info sheet bottom-centre */
+:root{color-scheme:dark;--bg:#04060c;--ink:#e6ecf7;--dim:#97a2b8;--glass:rgba(14,20,36,.78);--edge:rgba(150,180,240,.24);--hi:#7fdcff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow:hidden;font:15px/1.45 Inter,system-ui,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.lb{position:absolute;left:0;top:0;font:500 13px/1 'Saira Semi Condensed',sans-serif;color:#d3dcee;white-space:nowrap;text-shadow:0 0 4px #000,0 0 3px #000,0 0 1px #000;will-change:transform;display:flex;align-items:center;gap:4px}
+.lb i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.lb.sel{font-weight:700;color:#fff;font-size:15px}
+.lb.tgt{font-weight:700;color:#fff;font-size:15px}
+button{font:600 14px Inter,system-ui,sans-serif;color:var(--ink);background:var(--glass);border:1px solid var(--edge);border-radius:12px;min-height:44px;padding:0 14px;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+button:active{transform:scale(.96);background:rgba(40,56,90,.9)}
+button:disabled{opacity:.4}
+button.on{border-color:var(--hi);box-shadow:0 0 0 1px var(--hi) inset;color:#fff}
+#top{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+#top>*{pointer-events:auto}
+.ttl{font:700 20px/1.1 'Saira Semi Condensed',sans-serif;letter-spacing:-.01em;text-shadow:0 0 8px #000}
+.ttl small{display:block;font:400 13px Inter,sans-serif;color:var(--dim);margin-top:3px}
+.tb{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#bl,#br{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:10px;align-items:flex-end}
+#bl{left:max(16px,env(safe-area-inset-left,0px));flex-direction:column}
+#br{right:max(16px,env(safe-area-inset-right,0px))}
+.rb{width:76px;height:64px;padding:0;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:14px}
+.rb small{font:400 13px Inter,sans-serif;color:var(--dim)}
+#bTest{width:96px;height:72px;font-size:16px;border-color:rgba(127,220,255,.5)}
+#key{position:fixed;top:calc(64px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));width:min(300px,calc(100vw - 32px));background:var(--glass);border:1px solid var(--edge);border-radius:14px;padding:12px 14px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#key h4{margin:4px 0 6px;font:700 14px 'Saira Semi Condensed',sans-serif;color:var(--dim)}
+.krow{display:flex;align-items:center;gap:10px;font-size:13px;padding:3px 0}
+.ksw{width:34px;height:4px;border-radius:2px;flex:none}
+.kdot{width:12px;height:12px;border-radius:50%;flex:none;margin:0 11px}
+#card{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));width:min(500px,calc(100vw - 230px));max-height:46vh;overflow:auto;background:var(--glass);border:1px solid var(--edge);border-radius:16px;padding:12px 16px 14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#card h3{margin:0 0 2px;font:700 22px/1.1 'Saira Semi Condensed',sans-serif;display:flex;align-items:center;gap:8px}
+#card .sub{color:var(--dim);font-size:13px;margin-bottom:8px}
+#card .x{position:absolute;top:8px;right:8px;min-height:36px;width:36px;padding:0;border-radius:10px}
+.ln{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-size:14px;padding:4px 0;border-top:1px solid rgba(150,180,240,.1)}
+.ln .t{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+#task{position:fixed;top:calc(64px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);width:min(620px,calc(100vw - 32px));background:rgba(10,16,30,.9);border:1px solid rgba(127,220,255,.45);border-radius:14px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#task .q{flex:1 1 280px;font-size:15px}
+#task .q b{color:#fff}
+#task .tm{font:700 18px 'Saira Semi Condensed',sans-serif;color:var(--hi);font-variant-numeric:tabular-nums}
+#task .ans{display:flex;gap:6px;flex-wrap:wrap}
+#task .ans button{min-width:44px;padding:0}
+#modal{position:fixed;inset:0;background:rgba(2,4,10,.62);display:flex;align-items:center;justify-content:center;padding:16px}
+#modal .box{background:#0c1222;border:1px solid var(--edge);border-radius:18px;padding:20px 22px;width:min(560px,100%);max-height:calc(100% - 20px);overflow:auto}
+#modal h2{margin:0 0 8px;font:700 26px/1.1 'Saira Semi Condensed',sans-serif}
+#modal p{margin:0 0 10px;color:#c9d2e4}
+.gest{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin:8px 0 14px}
+.gest b{color:#fff;white-space:nowrap}
+.res{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 12px}
+.res th,.res td{text-align:left;padding:6px 6px;border-bottom:1px solid rgba(150,180,240,.15)}
+.res td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ok{color:#6dff9e}.bad{color:#ff7a7a}
+.rate{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0 10px;font-size:14px}
+.rate span{flex:1 1 220px}
+.rate button{width:44px;padding:0}
+textarea{width:100%;min-height:110px;background:#060a14;color:#cfd8ea;border:1px solid var(--edge);border-radius:10px;font:13px/1.4 ui-monospace,monospace;padding:8px;-webkit-user-select:text;user-select:text}
+#toast{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);background:rgba(10,16,30,.92);border:1px solid var(--edge);border-radius:12px;padding:10px 16px;font-weight:600;opacity:0;transition:opacity .25s;pointer-events:none}
+#toast.show{opacity:1}
+@media(max-width:700px){#card{width:calc(100vw - 32px);bottom:calc(92px + env(safe-area-inset-bottom,0px))}#bl{flex-direction:row}.ttl{font-size:17px}#key{top:calc(108px + env(safe-area-inset-top,0px))}}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+
+<canvas id="c"></canvas>
+<div id="labels"></div>
+
+<div id="top">
+  <div class="ttl">Lumen Reach · Starmap<small id="seedTxt">Prototype 3 · cluster readability</small></div>
+  <div class="tb">
+    <button id="bKey">Key</button>
+    <button id="bHelp" aria-label="Help">Help</button>
+    <button id="bNew">New cluster</button>
+  </div>
+</div>
+
+<div id="key" hidden>
+  <h4>Lanes</h4>
+  <div class="krow"><span class="ksw" style="background:#7fdcff"></span>Swift: fast travel</div>
+  <div class="krow"><span class="ksw" style="background:#b388ff"></span>Deep: slow, long reach</div>
+  <div class="krow"><span class="ksw" style="background:#ffd36a;height:2px"></span>Narrow: small hulls only</div>
+  <div class="krow"><span class="ksw" style="background:repeating-linear-gradient(90deg,#8a93a6 0 4px,transparent 4px 8px)"></span>Dormant: closed for now</div>
+  <h4>Factions</h4>
+  <div id="kFac"></div>
+</div>
+
+<div id="bl">
+  <button id="bLens" class="rb">Lens<small id="lensName">Normal</small></button>
+  <button id="bChart" class="rb">Chart<small id="modeName">3D</small></button>
+  <button id="bSnap" class="rb">Snap<small>reset</small></button>
+</div>
+<div id="br"><button id="bTest" class="rb">Test<small>8 tasks</small></button></div>
+
+<div id="card" hidden></div>
+<div id="task" hidden></div>
+<div id="modal" hidden><div class="box" id="mbox"></div></div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const T = THREE, V = T.Vector3;
+const $ = s => document.querySelector(s);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const FAC = [
+  {name: 'Your empire', short: 'You', col: '#6dff9e'},
+  {name: 'Ixari Cartographers', short: 'Ixari', col: '#ff6ec7'},
+  {name: 'Halcyon Murmur', short: 'Halcyon', col: '#ff9d4d'},
+  {name: 'Lumenwyrm Deep', short: 'Lumenwyrm', col: '#5b8cff'}
+];
+const LANE = {
+  swift: {name: 'Swift', col: '#7fdcff', r: .07},
+  deep: {name: 'Deep', col: '#b388ff', r: .09},
+  narrow: {name: 'Narrow', col: '#ffd36a', r: .04},
+  dormant: {name: 'Dormant', col: '#8a93a6', r: .05}
+};
+const STARCOL = ['#9bb0ff', '#cad7ff', '#f4f6ff', '#fff1de', '#ffd2a1', '#ffb067'];
+const STARCLS = ['Blue giant', 'White-blue', 'White', 'Yellow-white', 'Yellow dwarf', 'Orange dwarf'];
+const SYL = ['ka','ri','on','vel','sha','dor','mi','th','ae','lux','ny','zar','ul','ces','ory','ven','ix','ta','mor','eli','qu','sen','dra','ho','lyr','ess','an','tor'];
+
+$('#kFac').innerHTML = FAC.map(f => `<div class="krow"><span class="kdot" style="background:${f.col}"></span>${esc(f.name)}</div>`).join('');
+
+function rng(seed) { let s = (seed >>> 0) % 2147483647 || 1; return () => ((s = s * 16807 % 2147483647) - 1) / 2147483646; }
+function mkName(R, used) {
+  let n;
+  do {
+    const k = 2 + (R() < .35 ? 1 : 0); n = '';
+    for (let i = 0; i < k; i++) n += SYL[Math.floor(R() * SYL.length)];
+    n = n[0].toUpperCase() + n.slice(1);
+  } while (used.has(n) || n.length < 4 || n.length > 9);
+  used.add(n); return n;
+}
+
+// ---------------------------------------------------------------- generation
+function gen(seed) {
+  const R = rng(seed), N = 48;
+  const gauss = () => { let u = 0; for (let i = 0; i < 4; i++) u += R(); return (u - 2) / .58; };
+  const knots = [];
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + R() * .8, rr = 10 + R() * 10; knots.push(new V(Math.cos(a) * rr, (R() - .5) * 12, Math.sin(a) * rr)); }
+  const stars = [], used = new Set();
+  let guard = 0;
+  while (stars.length < N && guard++ < 8000) {
+    const k = knots[stars.length % 5];
+    const p = new V(k.x + gauss() * 6, k.y + gauss() * 4.5, k.z + gauss() * 6);
+    if (stars.some(s => s.p3.distanceTo(p) < 3.4)) continue;
+    stars.push({i: stars.length, p3: p, p2: new V(), cur: p.clone(), name: mkName(R, used), cls: Math.floor(R() * 6),
+      planets: 1 + Math.floor(R() * 6), nodes: Math.floor(R() * 3), owner: -1, lanes: []});
+  }
+  const pairs = [];
+  for (let a = 0; a < stars.length; a++) for (let b = a + 1; b < stars.length; b++) pairs.push([a, b, stars[a].p3.distanceTo(stars[b].p3)]);
+  pairs.sort((x, y) => x[2] - y[2]);
+  const par = stars.map((_, i) => i), find = x => par[x] === x ? x : (par[x] = find(par[x]));
+  const lanes = [], has = new Set(), key = (a, b) => a < b ? a + '-' + b : b + '-' + a;
+  const add = (a, b, d, type, mst) => {
+    if (a === b || has.has(key(a, b))) return;
+    has.add(key(a, b));
+    const L = {i: lanes.length, a, b, d, type, mst, t: 1};
+    lanes.push(L); stars[a].lanes.push(L); stars[b].lanes.push(L);
+  };
+  for (const [a, b, d] of pairs) { const ra = find(a), rb = find(b); if (ra !== rb) { par[ra] = rb; add(a, b, d, 'swift', true); } }
+  for (const s of stars) {
+    const near = pairs.filter(p => (p[0] === s.i || p[1] === s.i) && p[2] < 8.5).slice(0, 2);
+    for (const [a, b, d] of near) if (R() < .7 && stars[a].lanes.length < 5 && stars[b].lanes.length < 5) add(a, b, d, 'swift', false);
+  }
+  for (let k = 0, tries = 0; k < 4 && tries < 400; tries++) {
+    const a = Math.floor(R() * stars.length), b = Math.floor(R() * stars.length);
+    const d = stars[a].p3.distanceTo(stars[b].p3);
+    if (d > 13 && d < 24 && stars[a].lanes.length < 5 && stars[b].lanes.length < 5 && !has.has(key(a, b))) { add(a, b, d, 'deep', false); k++; }
+  }
+  const free = [];
+  for (const L of lanes) {
+    if (L.d > 9.5) L.type = 'deep';
+    else if (R() < (L.mst ? .1 : .2)) L.type = 'narrow';
+    if (!L.mst && L.type === 'swift') free.push(L);
+  }
+  for (let k = 0; k < 3 && free.length; k++) free.splice(Math.floor(R() * free.length), 1)[0].type = 'dormant';
+  for (const L of lanes) L.t = L.type === 'deep' ? 3 + Math.round(L.d / 10) : Math.max(1, Math.round(L.d / 5));
+
+  // territories: capitals by farthest-point sampling, then BFS 2 hops
+  const caps = [Math.floor(R() * stars.length)];
+  while (caps.length < 4) {
+    let best = -1, bd = -1;
+    for (const s of stars) { const d = Math.min(...caps.map(c => stars[c].p3.distanceTo(s.p3))); if (d > bd) { bd = d; best = s.i; } }
+    caps.push(best);
+  }
+  let front = caps.map((c, f) => { stars[c].owner = f; stars[c].capital = true; return [c]; });
+  for (let depth = 0; depth < 2; depth++) {
+    front = front.map((fr, f) => {
+      const nx = [];
+      for (const i of fr) for (const L of stars[i].lanes) {
+        if (L.type === 'dormant') continue;
+        const j = L.a === i ? L.b : L.a;
+        if (stars[j].owner < 0) { stars[j].owner = f; nx.push(j); }
+      }
+      return nx;
+    });
+  }
+  // chart (2D) layout: flatten then relax
+  for (const s of stars) s.p2.set(s.p3.x * 1.2, 0, s.p3.z * 1.2);
+  for (let it = 0; it < 260; it++) {
+    for (let a = 0; a < stars.length; a++) for (let b = a + 1; b < stars.length; b++) {
+      const A = stars[a].p2, B = stars[b].p2, dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz) || .01;
+      if (d < 6) { const f = (6 - d) / d * .25; A.x -= dx * f; A.z -= dz * f; B.x += dx * f; B.z += dz * f; }
+    }
+    for (const L of lanes) {
+      const A = stars[L.a].p2, B = stars[L.b].p2, dx = B.x - A.x, dz = B.z - A.z, d = Math.hypot(dx, dz) || .01;
+      const tgt = clamp(L.d, 6, 12);
+      if (d > tgt) { const f = (d - tgt) / d * .04; A.x += dx * f; A.z += dz * f; B.x -= dx * f; B.z -= dz * f; }
+    }
+  }
+  const cx = stars.reduce((a, s) => a + s.p2.x, 0) / stars.length, cz = stars.reduce((a, s) => a + s.p2.z, 0) / stars.length;
+  for (const s of stars) { s.p2.x -= cx; s.p2.z -= cz; }
+  const c3 = stars.reduce((a, s) => a.add(s.p3), new V()).multiplyScalar(1 / stars.length);
+  for (const s of stars) { s.p3.sub(c3); s.cur.copy(s.p3); }
+  return {stars, lanes, caps};
+}
+
+function other(L, i) { return L.a === i ? L.b : L.a; }
+function dijkstra(G, from, to, heavy) {
+  const n = G.stars.length, dist = Array(n).fill(Infinity), prev = Array(n).fill(-1), done = Array(n).fill(false);
+  dist[from] = 0;
+  for (;;) {
+    let u = -1, bd = Infinity;
+    for (let i = 0; i < n; i++) if (!done[i] && dist[i] < bd) { bd = dist[i]; u = i; }
+    if (u < 0 || u === to) break;
+    done[u] = true;
+    for (const L of G.stars[u].lanes) {
+      if (L.type === 'dormant' || (heavy && L.type === 'narrow')) continue;
+      const v = other(L, u), nd = dist[u] + L.t;
+      if (nd < dist[v]) { dist[v] = nd; prev[v] = u; }
+    }
+  }
+  if (!isFinite(dist[to])) return null;
+  const path = []; for (let v = to; v >= 0; v = prev[v]) path.unshift(v);
+  return {path, cost: dist[to]};
+}
+function laneBetween(G, a, b) { return G.stars[a].lanes.find(L => other(L, a) === b); }
+
+// ---------------------------------------------------------------- three setup
+const cv = $('#c');
+const ren = new T.WebGLRenderer({canvas: cv, antialias: true});
+ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+const scene = new T.Scene();
+const BG = new T.Color('#04060c');
+scene.background = BG;
+scene.fog = new T.Fog(BG, 30, 120);
+const cam = new T.PerspectiveCamera(50, 1, .1, 900);
+
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); return t; }
+const glowTex = canvasTex(128, 128, (g, w) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.12, 'rgba(255,255,255,.9)'); r.addColorStop(.3, 'rgba(255,255,255,.28)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
+const softTex = canvasTex(128, 128, (g, w) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,.55)'); r.addColorStop(.5, 'rgba(255,255,255,.18)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, w, w); });
+const ringTex = canvasTex(128, 128, g => { g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath(); g.arc(64, 64, 52, 0, Math.PI * 2); g.stroke(); });
+const fleetTex = (col, heavy) => canvasTex(128, 128, g => {
+  g.fillStyle = col; g.strokeStyle = '#fff'; g.lineWidth = 7; g.beginPath();
+  if (heavy) { g.moveTo(64, 10); g.lineTo(116, 64); g.lineTo(64, 118); g.lineTo(12, 64); }
+  else { g.moveTo(64, 14); g.lineTo(108, 108); g.lineTo(64, 84); g.lineTo(20, 108); }
+  g.closePath(); g.fill(); g.stroke();
+});
+const laneTexBase = {
+  swift: canvasTex(8, 64, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); }),
+  narrow: canvasTex(8, 64, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); }),
+  deep: canvasTex(8, 64, (g, w, h) => { const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, 'rgba(255,255,255,.45)'); r.addColorStop(.5, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,.45)'); g.fillStyle = r; g.fillRect(0, 0, w, h); }),
+  dormant: canvasTex(8, 64, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h * .45); })
+};
+const cylGeo = new T.CylinderGeometry(1, 1, 1, 8, 1, true);
+
+// background stars
+{
+  const n = 1600, pos = new Float32Array(n * 3), R = rng(4242);
+  for (let i = 0; i < n; i++) { const u = R() * 2 - 1, th = R() * Math.PI * 2, r = 380 + R() * 120, s = Math.sqrt(1 - u * u); pos[i * 3] = r * s * Math.cos(th); pos[i * 3 + 1] = r * u; pos[i * 3 + 2] = r * s * Math.sin(th); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  scene.add(new T.Points(g, new T.PointsMaterial({color: 0x8090b0, size: 1.4, sizeAttenuation: false, fog: false, transparent: true, opacity: .7})));
+}
+
+let G = null, world = null, seed = 1;
+const labelsEl = $('#labels');
+const state = {lens: 0, chart: false, modeT: 0, sel: -1, selFleet: null, preview: null, inspect: false};
+const LENSES = ['Normal', 'Territory', 'Lanes'];
+const cs = {tgt: new V(), dist: 58, theta: .6, phi: 1.05};
+let tween = null;
+const saved3D = {theta: .6, phi: 1.05, dist: 58};
+let fleets = [];
+
+function build(newSeed) {
+  seed = newSeed;
+  if (world) { scene.remove(world.root); world.root.traverse(o => { if (o.material) { if (o.material.map && o.material.map.isClone) o.material.map.dispose(); o.material.dispose(); } if (o.geometry && o.geometry !== cylGeo) o.geometry.dispose(); }); }
+  labelsEl.innerHTML = '';
+  G = gen(seed);
+  const root = new T.Group(); scene.add(root);
+  const floorY = -14;
+  const grid = new T.PolarGridHelper(40, 12, 6, 64, 0x2a3550, 0x1a2236);
+  grid.position.y = floorY; grid.material.transparent = true; grid.material.opacity = .5; root.add(grid);
+  const dropPos = new Float32Array(G.stars.length * 6);
+  const dropGeo = new T.BufferGeometry(); dropGeo.setAttribute('position', new T.BufferAttribute(dropPos, 3));
+  const drops = new T.LineSegments(dropGeo, new T.LineBasicMaterial({color: 0x56658a, transparent: true, opacity: .35}));
+  root.add(drops);
+  for (const s of G.stars) {
+    s.sprite = new T.Sprite(new T.SpriteMaterial({map: glowTex, color: new T.Color(STARCOL[s.cls]), transparent: true, blending: T.AdditiveBlending, depthWrite: false}));
+    root.add(s.sprite);
+    if (s.owner >= 0) {
+      s.glow = new T.Sprite(new T.SpriteMaterial({map: softTex, color: new T.Color(FAC[s.owner].col), transparent: true, opacity: .2, blending: T.AdditiveBlending, depthWrite: false}));
+      root.add(s.glow);
+    }
+    const el = document.createElement('div'); el.className = 'lb';
+    el.innerHTML = (s.owner >= 0 ? `<i style="background:${FAC[s.owner].col}"></i>` : '') + esc(s.name) + (s.capital ? ' ★' : '');
+    labelsEl.appendChild(el); s.el = el;
+  }
+  for (const L of G.lanes) {
+    const tex = laneTexBase[L.type].clone(); tex.isClone = true; tex.needsUpdate = true;
+    tex.wrapS = tex.wrapT = T.RepeatWrapping;
+    const mat = new T.MeshBasicMaterial({map: tex, color: new T.Color(LANE[L.type].col), transparent: true, opacity: .6, blending: T.AdditiveBlending, depthWrite: false});
+    L.mesh = new T.Mesh(cylGeo, mat); root.add(L.mesh);
+    L.colBase = new T.Color(LANE[L.type].col);
+  }
+  const rings = [0, 1, 2].map(() => { const r = new T.Sprite(new T.SpriteMaterial({map: ringTex, color: 0xffffff, transparent: true, depthWrite: false, depthTest: false})); r.visible = false; root.add(r); return r; });
+  const home = G.caps[0];
+  fleets = [
+    {name: 'Scout wing', heavy: false, at: home, route: null, seg: 0, prog: 0, col: '#9dffb9'},
+    {name: 'Battle group', heavy: true, at: home, route: null, seg: 0, prog: 0, col: '#6dff9e'}
+  ];
+  for (const f of fleets) { f.sprite = new T.Sprite(new T.SpriteMaterial({map: fleetTex(f.col, f.heavy), transparent: true, depthTest: false})); f.sprite.renderOrder = 5; root.add(f.sprite); f.pos = new V(); }
+  world = {root, grid, drops, dropPos, floorY, rings};
+  state.sel = -1; state.selFleet = null; state.preview = null; hideCard();
+  $('#seedTxt').textContent = `Prototype 3 · cluster ${seed} · ${G.stars.length} systems · ${G.lanes.length} lanes`;
+  snap(false);
+  try { window.claude?.hot?.snapshot?.(() => ({seed})); } catch (e) {}
+}
+
+// ---------------------------------------------------------------- camera
+function camApply() {
+  const sp = Math.sin(cs.phi);
+  cam.position.set(cs.tgt.x + cs.dist * sp * Math.sin(cs.theta), cs.tgt.y + cs.dist * Math.cos(cs.phi), cs.tgt.z + cs.dist * sp * Math.cos(cs.theta));
+  cam.lookAt(cs.tgt);
+  cam.updateMatrixWorld();
+  scene.fog.near = Math.max(1, cs.dist - 12); scene.fog.far = cs.dist + (state.chart ? 400 : 55);
+}
+function tweenTo(to, dur = .7) {
+  tween = {from: {tgt: cs.tgt.clone(), dist: cs.dist, theta: cs.theta, phi: cs.phi}, to: Object.assign({tgt: cs.tgt.clone(), dist: cs.dist, theta: cs.theta, phi: cs.phi}, to), t: 0, dur};
+  let dth = tween.to.theta - tween.from.theta; dth = ((dth + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; tween.to.theta = tween.from.theta + dth;
+}
+function snap(anim = true) {
+  const to = state.chart ? {tgt: new V(), dist: fitDist(), theta: 0, phi: .02} : {tgt: new V(), dist: 58, theta: .6, phi: 1.05};
+  if (anim) tweenTo(to); else { Object.assign(cs, to); cs.tgt = to.tgt.clone(); }
+}
+function fitDist() {
+  if (!G) return 80;
+  let m = 0; for (const s of G.stars) m = Math.max(m, Math.abs(s.p2.x), Math.abs(s.p2.z) * (innerWidth / innerHeight));
+  return clamp(m * 2.3, 40, 160);
+}
+function setChart(on) {
+  if (state.chart === on) return;
+  state.chart = on;
+  if (on) { saved3D.theta = cs.theta; saved3D.phi = cs.phi; saved3D.dist = cs.dist; tweenTo({tgt: new V(), dist: fitDist(), theta: 0, phi: .02}, .9); }
+  else tweenTo({tgt: new V(), dist: saved3D.dist, theta: saved3D.theta, phi: saved3D.phi}, .9);
+  $('#bChart').classList.toggle('on', on); $('#modeName').textContent = on ? 'Chart' : '3D';
+}
+const worldPerPx = () => 2 * cs.dist * Math.tan(cam.fov * Math.PI / 360) / innerHeight;
+function pan(dx, dy) {
+  const m = cam.matrixWorld.elements, right = new V(m[0], m[1], m[2]), up = new V(m[4], m[5], m[6]);
+  if (state.chart) { up.y = 0; up.normalize(); right.y = 0; right.normalize(); }
+  const k = worldPerPx();
+  cs.tgt.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
+}
+
+// ---------------------------------------------------------------- picking
+const tmp = new V();
+function toScreen(p) { tmp.copy(p).project(cam); return {x: (tmp.x + 1) / 2 * innerWidth, y: (1 - tmp.y) / 2 * innerHeight, behind: tmp.z > 1}; }
+function pickStar(x, y, rad = 34) {
+  let best = -1, bd = rad * rad;
+  for (const s of G.stars) { const p = toScreen(s.cur); if (p.behind) continue; const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = s.i; } }
+  return best;
+}
+function pickFleet(x, y) {
+  let best = null, bd = 30 * 30;
+  for (const f of fleets) { const p = toScreen(f.pos); const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < bd) { bd = d; best = f; } }
+  return best;
+}
+
+// ---------------------------------------------------------------- input
+const ptrs = new Map();
+let gest = null, lastTap = {t: 0, x: 0, y: 0}, vel = {x: 0, y: 0}, lpTimer = 0;
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  tween = null; vel.x = vel.y = 0;
+  if (ptrs.size === 1) {
+    const f = test ? null : pickFleet(e.clientX, e.clientY);
+    gest = {kind: f ? 'fleet' : (e.button === 2 ? 'pan' : 'one'), sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, fleet: f, t: performance.now(), lp: false};
+    clearTimeout(lpTimer);
+    lpTimer = setTimeout(() => { if (gest && !gest.moved && ptrs.size === 1) { gest.lp = true; const i = pickStar(gest.sx, gest.sy); if (i >= 0) { state.sel = i; showStar(i, true); if (navigator.vibrate) try { navigator.vibrate(12); } catch (er) {} } } }, 480);
+  } else if (ptrs.size === 2) {
+    clearTimeout(lpTimer);
+    const [a, b] = [...ptrs.values()];
+    gest = {kind: 'two', d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, moved: true};
+  }
+});
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if (!gest) return;
+  if (gest.kind === 'two' && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    cs.dist = clamp(cs.dist * gest.d / Math.max(d, 1), 8, 170);
+    pan(mx - gest.mx, my - gest.my);
+    gest.d = d; gest.mx = mx; gest.my = my;
+    return;
+  }
+  const dx = e.clientX - gest.lx, dy = e.clientY - gest.ly;
+  if (!gest.moved && Math.hypot(e.clientX - gest.sx, e.clientY - gest.sy) > 9) { gest.moved = true; clearTimeout(lpTimer); }
+  if (!gest.moved) return;
+  gest.lx = e.clientX; gest.ly = e.clientY;
+  if (gest.kind === 'fleet') {
+    const i = pickStar(e.clientX, e.clientY, 44);
+    previewRoute(gest.fleet, i);
+  } else if (gest.kind === 'pan' || state.chart) { pan(dx, dy); vel.x = dx; vel.y = dy; vel.pan = true; }
+  else { cs.theta -= dx * .006; cs.phi = clamp(cs.phi - dy * .006, .12, 2.95); vel.x = dx; vel.y = dy; vel.pan = false; }
+});
+function endPtr(e) {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  clearTimeout(lpTimer);
+  if (!gest) return;
+  if (gest.kind === 'two') { if (ptrs.size === 0) gest = null; else { const [p] = [...ptrs.values()]; gest = {kind: 'one', sx: p.x, sy: p.y, lx: p.x, ly: p.y, moved: true}; } return; }
+  if (gest.kind === 'fleet' && gest.moved) {
+    if (state.preview && state.preview.route) sendFleet();
+    gest = null; return;
+  }
+  if (!gest.moved && !gest.lp) {
+    const now = performance.now();
+    if (gest.fleet) { selectFleet(gest.fleet); }
+    else if (now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40 && pickStar(e.clientX, e.clientY) === lastTap.i) {
+      const i = lastTap.i;
+      if (i >= 0) tweenTo({tgt: G.stars[i].cur.clone(), dist: Math.min(cs.dist, state.chart ? 45 : 22)});
+      lastTap.t = 0;
+    } else { tap(e.clientX, e.clientY); lastTap = {t: now, x: e.clientX, y: e.clientY, i: pickStar(e.clientX, e.clientY)}; }
+  }
+  gest = null;
+}
+cv.addEventListener('pointerup', endPtr);
+cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('wheel', e => { e.preventDefault(); tween = null; cs.dist = clamp(cs.dist * Math.exp(e.deltaY * .0012), 8, 170); }, {passive: false});
+
+function tap(x, y) {
+  const i = pickStar(x, y);
+  if (test && test.live) { if (i >= 0) testTap(i); return; }
+  if (state.selFleet && i >= 0) { previewRoute(state.selFleet, i); showRouteCard(); return; }
+  if (i < 0) { state.sel = -1; state.selFleet = null; state.preview = null; hideCard(); return; }
+  state.sel = i; state.selFleet = null; state.preview = null; showStar(i, false);
+}
+
+// ---------------------------------------------------------------- fleets
+function fleetHere(f) { return f.route ? null : f.at; }
+function selectFleet(f) {
+  state.selFleet = f; state.sel = -1; state.preview = null;
+  const card = $('#card');
+  card.innerHTML = `<button class="x" id="cx" aria-label="Close">✕</button><h3>${esc(f.name)}</h3>
+    <div class="sub">${f.heavy ? 'Heavy hulls · cannot use Narrow lanes' : 'Small hulls · can use Narrow lanes'} · at ${esc(G.stars[f.route ? f.route[f.seg] : f.at].name)}</div>
+    <div>Tap a destination star, or drag the fleet icon onto one.</div>`;
+  card.hidden = false; $('#cx').onclick = () => { state.selFleet = null; state.preview = null; hideCard(); };
+}
+function previewRoute(f, i) {
+  const from = f.route ? f.route[f.seg + 1] ?? f.at : f.at;
+  if (i < 0 || i === from) { state.preview = {fleet: f, to: i, route: null}; return; }
+  const r = dijkstra(G, from, i, f.heavy);
+  state.preview = {fleet: f, to: i, route: r ? r.path : null, cost: r ? r.cost : 0};
+  if (gest && gest.kind === 'fleet') showRouteCard();
+}
+function showRouteCard() {
+  const p = state.preview; if (!p) return;
+  const card = $('#card'), to = G.stars[p.to];
+  if (!to) return;
+  let body;
+  if (!p.route) body = `<div class="bad">No route. ${p.fleet.heavy ? 'Heavy hulls cannot pass Narrow lanes, and Dormant lanes are closed.' : 'Dormant lanes are closed.'}</div>`;
+  else {
+    const legs = [];
+    for (let k = 0; k < p.route.length - 1; k++) { const L = laneBetween(G, p.route[k], p.route[k + 1]); legs.push(`<div class="ln"><span style="color:${LANE[L.type].col}">${LANE[L.type].name}</span><span>${esc(G.stars[p.route[k + 1]].name)}</span><span class="t">${L.t} cyc</span></div>`); }
+    body = legs.join('') + `<div class="acts"><button id="go" class="on">Send fleet · ${p.cost} cycles</button><button id="cancel">Cancel</button></div>`;
+  }
+  card.innerHTML = `<button class="x" id="cx" aria-label="Close">✕</button><h3>${esc(p.fleet.name)} → ${esc(to.name)}</h3><div class="sub">${p.route ? (p.route.length - 1) + ' jumps · ETA ' + p.cost + ' cycles' : 'Unreachable'}</div>${body}`;
+  card.hidden = false;
+  $('#cx').onclick = () => { state.selFleet = null; state.preview = null; hideCard(); };
+  const go = $('#go'); if (go) go.onclick = sendFleet;
+  const cn = $('#cancel'); if (cn) cn.onclick = () => { state.preview = null; selectFleet(p.fleet); };
+}
+function sendFleet() {
+  const p = state.preview; if (!p || !p.route) return;
+  const f = p.fleet;
+  f.route = p.route; f.seg = 0; f.prog = 0;
+  toast(`${f.name}: ${p.cost} cycles to ${G.stars[p.to].name}`);
+  state.preview = null; state.selFleet = null; hideCard();
+}
+
+// ---------------------------------------------------------------- cards
+function hideCard() { $('#card').hidden = true; }
+function showStar(i, full) {
+  const s = G.stars[i], card = $('#card');
+  const own = s.owner >= 0 ? `<span style="color:${FAC[s.owner].col}">${esc(FAC[s.owner].name)}${s.capital ? ' · capital' : ''}</span>` : 'Unclaimed';
+  const lanes = [...s.lanes].sort((a, b) => a.t - b.t).map(L => {
+    const o = G.stars[other(L, i)];
+    return `<div class="ln"><span style="color:${LANE[L.type].col}">${LANE[L.type].name}</span><span>${esc(o.name)}${o.owner >= 0 ? ` <span style="color:${FAC[o.owner].col}">●</span>` : ''}</span><span class="t">${L.type === 'dormant' ? 'closed' : L.t + ' cyc'}</span></div>`;
+  }).join('');
+  const extra = full ? `<div class="sub" style="margin-top:8px">${STARCLS[s.cls]} star · ${s.planets} planet${s.planets > 1 ? 's' : ''} · ${s.nodes} Node site${s.nodes === 1 ? '' : 's'} · ${s.lanes.length} lanes</div>` : '';
+  card.innerHTML = `<button class="x" id="cx" aria-label="Close">✕</button><h3>${esc(s.name)}</h3><div class="sub">${own}${full ? '' : ' · long-press for details'}</div>${lanes}${extra}`;
+  card.hidden = false;
+  $('#cx').onclick = () => { state.sel = -1; hideCard(); };
+}
+
+// ---------------------------------------------------------------- toast & modal
+let toastT = 0;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 1600); }
+function modal(html) { $('#mbox').innerHTML = html; $('#modal').hidden = false; }
+function closeModal() { $('#modal').hidden = true; }
+function help() {
+  modal(`<h2>Hold the cluster</h2>
+  <p>A test of one question: <b>is a 3D star cluster readable and enjoyable on a tablet?</b> Play freely, then press <b>Test</b> for 8 short timed tasks.</p>
+  <div class="gest">
+    <b>One finger drag</b><span>Rotate (in Chart Mode: pan)</span>
+    <b>Pinch</b><span>Zoom</span>
+    <b>Two-finger drag</b><span>Pan</span>
+    <b>Tap a star</b><span>Select it and see its lanes</span>
+    <b>Double-tap</b><span>Fly to that star</span>
+    <b>Long-press</b><span>Inspect: full details</span>
+    <b>Drag a fleet icon</b><span>Onto a star to plan and send a route</span>
+    <b>Chart</b><span>Flatten the cluster into a 2D map and back</span>
+    <b>Lens</b><span>Normal · Territory · Lanes</span>
+  </div>
+  <p style="color:var(--dim);font-size:13px">Mouse: drag rotates, right-drag pans, wheel zooms. All systems, factions and names are generated sample data.</p>
+  <div class="acts"><button class="on" id="mOk">Start exploring</button></div>`);
+  $('#mOk').onclick = () => { closeModal(); try { localStorage.setItem('lr-help', '1'); } catch (e) {} };
+}
+
+// ---------------------------------------------------------------- test mode
+const TT = {route: 'Fastest route', count: 'Count lanes', border: 'Border system', deep: 'Deep lane'};
+let test = null;
+function hops(from) {
+  const d = Array(G.stars.length).fill(Infinity), q = [from]; d[from] = 0;
+  while (q.length) { const u = q.shift(); for (const L of G.stars[u].lanes) { if (L.type === 'dormant') continue; const v = other(L, u); if (d[v] === Infinity) { d[v] = d[u] + 1; q.push(v); } } }
+  return d;
+}
+const pickOne = arr => arr[Math.floor(Math.random() * arr.length)];
+function makeTrial(type, mode, usedSet) {
+  const S = G.stars;
+  const fresh = s => !usedSet.has(s.i);
+  if (type === 'route') {
+    for (let k = 0; k < 200; k++) {
+      const a = pickOne(S); if (!fresh(a)) continue;
+      const h = hops(a.i), cands = S.filter(s => h[s.i] >= 4 && h[s.i] <= 6 && fresh(s));
+      if (cands.length) { const b = pickOne(cands); usedSet.add(a.i); usedSet.add(b.i); return {type, mode, A: a.i, B: b.i, marks: [a.i, b.i]}; }
+    }
+  }
+  if (type === 'count') { const s = pickOne(S.filter(s => fresh(s) && s.lanes.length >= 2)); usedSet.add(s.i); return {type, mode, X: s.i, ans: s.lanes.length, marks: [s.i]}; }
+  if (type === 'border') {
+    const opts = [];
+    for (let f = 1; f < 4; f++) { const v = S.filter(s => s.owner === f && s.lanes.some(L => L.type !== 'dormant' && S[other(L, s.i)].owner === 0)); if (v.length) opts.push({f, v: v.map(s => s.i)}); }
+    const o = pickOne(opts); return {type, mode, F: o.f, valid: o.v, marks: []};
+  }
+  if (type === 'deep') {
+    const xs = S.filter(s => fresh(s) && s.lanes.some(L => L.type === 'deep'));
+    const s = pickOne(xs); usedSet.add(s.i);
+    return {type, mode, X: s.i, valid: s.lanes.filter(L => L.type === 'deep').map(L => other(L, s.i)), marks: [s.i]};
+  }
+  return null;
+}
+function startTest() {
+  const used = new Set(), trials = [];
+  for (const type of Object.keys(TT)) { const first = Math.random() < .5; trials.push(makeTrial(type, first, used), makeTrial(type, !first, used)); }
+  for (let i = trials.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [trials[i], trials[j]] = [trials[j], trials[i]]; }
+  test = {trials: trials.filter(Boolean), k: 0, res: [], live: false};
+  state.sel = -1; state.selFleet = null; state.preview = null; hideCard();
+  $('#bChart').disabled = true; $('#bNew').disabled = true; $('#bTest').disabled = true;
+  nextTrial();
+}
+function prompt(tr) {
+  const S = G.stars, n = i => `<b>${esc(S[i].name)}</b>`;
+  if (tr.type === 'route') return `Tap the <b>fastest route</b> from ${n(tr.A)} to ${n(tr.B)}, star by star. Fewest cycles wins, not fewest jumps.`;
+  if (tr.type === 'count') return `How many lanes of any kind connect to ${n(tr.X)}?`;
+  if (tr.type === 'border') return `Tap any <b style="color:${FAC[tr.F].col}">${esc(FAC[tr.F].short)}</b> system that has a lane into <b style="color:${FAC[0].col}">your</b> territory.`;
+  if (tr.type === 'deep') return `Tap a system linked to ${n(tr.X)} by a <b style="color:${LANE.deep.col}">Deep</b> lane.`;
+}
+function nextTrial() {
+  if (test.k >= test.trials.length) return finishTest();
+  const tr = test.trials[test.k];
+  setChart(tr.mode);
+  snap(true);
+  tr.errors = 0; tr.taps = tr.type === 'route' ? [tr.A] : [];
+  modal(`<h2>Task ${test.k + 1} of ${test.trials.length}</h2>
+    <p style="color:var(--hi);font-weight:600">${tr.mode ? 'Chart Mode (flat map)' : '3D view'} · ${TT[tr.type]}</p>
+    <p>${prompt(tr)}</p><p style="color:var(--dim);font-size:13px">The timer starts when you press Start. Rotate, zoom, use the Lens and long-press freely.</p>
+    <div class="acts"><button class="on" id="mGo">Start</button><button id="mQuit">Stop test</button></div>`);
+  $('#mGo').onclick = () => { closeModal(); test.live = true; tr.t0 = performance.now(); renderTask(); };
+  $('#mQuit').onclick = () => { closeModal(); endTest(); };
+}
+function renderTask() {
+  const tr = test.trials[test.k], box = $('#task');
+  let extra = '';
+  if (tr.type === 'count') extra = `<div class="ans">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button data-n="${n}">${n}</button>`).join('')}</div>`;
+  if (tr.type === 'route') extra = `<div class="ans"><button id="tUndo">Undo</button></div>`;
+  box.innerHTML = `<div class="q">${prompt(tr)}</div><span class="tm" id="tTime">0.0 s</span>${extra}<button id="tSkip">Give up</button>`;
+  box.hidden = false;
+  box.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { const n = +b.dataset.n; finishTrial(n === tr.ans, n === tr.ans ? '' : `answered ${n}, was ${tr.ans}`); });
+  const u = $('#tUndo'); if (u) u.onclick = () => { if (tr.taps.length > 1) tr.taps.pop(); };
+  $('#tSkip').onclick = () => finishTrial(false, 'gave up');
+}
+function testTap(i) {
+  const tr = test.trials[test.k];
+  if (tr.type === 'route') {
+    const last = tr.taps[tr.taps.length - 1];
+    if (i === last) return;
+    const L = laneBetween(G, last, i);
+    if (!L) { toast('No lane from ' + G.stars[last].name); return; }
+    if (L.type === 'dormant') { toast('That lane is dormant (closed)'); return; }
+    tr.taps.push(i);
+    if (i === tr.B) {
+      let cost = 0; for (let k = 0; k < tr.taps.length - 1; k++) cost += laneBetween(G, tr.taps[k], tr.taps[k + 1]).t;
+      const opt = dijkstra(G, tr.A, tr.B, false).cost;
+      finishTrial(cost <= opt, cost <= opt ? '' : `${cost} cycles, best was ${opt}`);
+    }
+    return;
+  }
+  if (tr.type === 'border' || tr.type === 'deep') {
+    if (tr.valid.includes(i)) finishTrial(true, tr.errors ? tr.errors + ' wrong tap(s) first' : '');
+    else { tr.errors++; toast('Not that one'); if (tr.errors >= 3) finishTrial(false, '3 wrong taps'); }
+  }
+}
+function finishTrial(ok, note) {
+  const tr = test.trials[test.k];
+  if (!test.live) return;
+  test.live = false;
+  test.res.push({type: tr.type, mode: tr.mode ? 'Chart' : '3D', ok, sec: +((performance.now() - tr.t0) / 1000).toFixed(1), note: note || ''});
+  $('#task').hidden = true;
+  toast(ok ? '✓ Correct' : '✗ ' + (note || 'Missed'));
+  test.k++;
+  setTimeout(nextTrial, 700);
+}
+function endTest() {
+  test = null; $('#task').hidden = true;
+  $('#bChart').disabled = false; $('#bNew').disabled = false; $('#bTest').disabled = false;
+}
+function finishTest() {
+  const res = test.res, ratings = {};
+  endTest();
+  const row = t => { const a = res.find(r => r.type === t && r.mode === '3D'), b = res.find(r => r.type === t && r.mode === 'Chart'); const c = r => r ? `<td class="n ${r.ok ? 'ok' : 'bad'}">${r.ok ? '✓' : '✗'} ${r.sec} s</td>` : '<td>–</td>'; return `<tr><td>${TT[t]}</td>${c(a)}${c(b)}</tr>`; };
+  const avg = m => { const r = res.filter(x => x.mode === m); return r.length ? (r.reduce((a, x) => a + x.sec, 0) / r.length) : 0; };
+  const okc = m => res.filter(x => x.mode === m && x.ok).length + '/' + res.filter(x => x.mode === m).length;
+  const a3 = avg('3D'), a2 = avg('Chart');
+  const verdict = a3 && a2 ? (a2 < a3 ? `Chart Mode was ${Math.round((1 - a2 / a3) * 100)}% faster on average.` : `3D was ${Math.round((1 - a3 / a2) * 100)}% faster on average.`) : '';
+  const Q = [['enjoy', 'The 3D cluster was a pleasure to look at and hold'], ['find', 'Finding things in 3D was easy'], ['chart', 'Chart Mode was useful']];
+  modal(`<h2>Results</h2><p>${verdict}</p>
+    <div style="overflow-x:auto"><table class="res"><tr><th>Task</th><th>3D view</th><th>Chart Mode</th></tr>${Object.keys(TT).map(row).join('')}
+    <tr><th>Average</th><th class="n">${a3.toFixed(1)} s · ${okc('3D')}</th><th class="n">${a2.toFixed(1)} s · ${okc('Chart')}</th></tr></table></div>
+    ${Q.map(([k, q]) => `<div class="rate"><span>${q}</span>${[1, 2, 3, 4, 5].map(n => `<button data-q="${k}" data-v="${n}">${n}</button>`).join('')}</div>`).join('')}
+    <p style="color:var(--dim);font-size:13px">1 = strongly disagree, 5 = strongly agree. Copy the summary below and send it back.</p>
+    <textarea id="sum" readonly></textarea>
+    <div class="acts"><button id="mCopy" class="on">Copy summary</button><button id="mClose">Close</button></div>`);
+  const sum = () => {
+    const lines = [`Lumen starmap test · cluster ${seed} · ${new Date().toISOString().slice(0, 16)}`, `Screen ${innerWidth}x${innerHeight} @${devicePixelRatio}x · ${navigator.userAgent.match(/\(([^)]+)\)/)?.[1] || ''}`];
+    for (const r of res) lines.push(`${r.mode.padEnd(5)} ${TT[r.type].padEnd(14)} ${r.ok ? 'OK ' : 'MISS'} ${String(r.sec).padStart(5)} s ${r.note}`);
+    lines.push(`Avg 3D ${a3.toFixed(1)} s (${okc('3D')}) · Avg Chart ${a2.toFixed(1)} s (${okc('Chart')})`);
+    lines.push('Ratings: ' + Q.map(([k]) => `${k}=${ratings[k] || '-'}`).join(' '));
+    $('#sum').value = lines.join('\n');
+    try { const h = JSON.parse(localStorage.getItem('lr-starmap-results') || '[]'); h.push({seed, res, ratings, at: Date.now()}); localStorage.setItem('lr-starmap-results', JSON.stringify(h.slice(-20))); } catch (e) {}
+  };
+  sum();
+  document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { ratings[b.dataset.q] = +b.dataset.v; document.querySelectorAll(`[data-q="${b.dataset.q}"]`).forEach(x => x.classList.toggle('on', x === b)); sum(); });
+  $('#mCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#sum').value); toast('Copied'); } catch (e) { $('#sum').select(); toast('Select the text and copy it'); } };
+  $('#mClose').onclick = closeModal;
+}
+
+// ---------------------------------------------------------------- buttons
+$('#bLens').onclick = () => { state.lens = (state.lens + 1) % 3; $('#lensName').textContent = LENSES[state.lens]; $('#bLens').classList.toggle('on', state.lens > 0); };
+$('#bChart').onclick = () => setChart(!state.chart);
+$('#bSnap').onclick = () => snap(true);
+$('#bKey').onclick = () => { const k = $('#key'); k.hidden = !k.hidden; $('#bKey').classList.toggle('on', !k.hidden); };
+$('#bHelp').onclick = help;
+$('#bNew').onclick = () => build(1 + Math.floor(Math.random() * 99999));
+$('#bTest').onclick = () => {
+  modal(`<h2>Readability test</h2><p>8 short timed tasks, about 3–5 minutes. Each kind of task appears twice: once in the <b>3D view</b> and once in <b>Chart Mode</b>, in random order.</p>
+  <p>Work as fast as you comfortably can. Accuracy matters more than speed.</p>
+  <div class="acts"><button class="on" id="mT">Begin</button><button id="mC">Not now</button></div>`);
+  $('#mT').onclick = () => { closeModal(); startTest(); };
+  $('#mC').onclick = closeModal;
+};
+
+// ---------------------------------------------------------------- frame
+const cTmp = new T.Color(), WHITE = new T.Color('#ffffff'), GREY = new T.Color('#4a5470');
+const up = new T.Vector3(0, 1, 0), qd = new T.Vector3();
+let last = performance.now();
+function resize() { ren.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize);
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  // inertia
+  if (!gest && (Math.abs(vel.x) > .05 || Math.abs(vel.y) > .05)) {
+    if (vel.pan || state.chart) pan(vel.x, vel.y); else { cs.theta -= vel.x * .006; cs.phi = clamp(cs.phi - vel.y * .006, .12, 2.95); }
+    vel.x *= .9; vel.y *= .9;
+  }
+  if (tween) {
+    tween.t += dt / tween.dur; const e = ease(Math.min(1, tween.t)), f = tween.from, to = tween.to;
+    cs.tgt.lerpVectors(f.tgt, to.tgt, e); cs.dist = f.dist + (to.dist - f.dist) * e; cs.theta = f.theta + (to.theta - f.theta) * e; cs.phi = f.phi + (to.phi - f.phi) * e;
+    if (tween.t >= 1) tween = null;
+  }
+  state.modeT = clamp(state.modeT + (state.chart ? 1 : -1) * dt / .9, 0, 1);
+  const me = ease(state.modeT);
+  camApply();
+  const kd = cs.dist / 40, lens = state.lens, t = now / 1000;
+  const S = G.stars;
+  for (const s of S) {
+    s.cur.lerpVectors(s.p3, s.p2, me);
+    s.sprite.position.copy(s.cur);
+    const sc = (s.capital ? 2.3 : 1.7) * (.55 + kd * .45) * (s.i === state.sel ? 1.35 : 1);
+    s.sprite.scale.set(sc, sc, 1);
+    s.sprite.material.opacity = lens === 2 ? .55 : 1;
+    if (s.glow) { s.glow.position.copy(s.cur); const g = 9 * (.7 + kd * .3); s.glow.scale.set(g, g, 1); s.glow.material.opacity = lens === 1 ? .42 : lens === 2 ? .06 : .17; }
+  }
+  // lanes
+  const tr = test && test.k < test.trials.length ? test.trials[test.k] : null;
+  const routeSet = new Set();
+  const addRoute = (arr) => { if (arr) for (let k = 0; k < arr.length - 1; k++) { const L = laneBetween(G, arr[k], arr[k + 1]); if (L) routeSet.add(L.i); } };
+  if (state.preview && state.preview.route) addRoute(state.preview.route);
+  if (tr && test.live && tr.type === 'route') addRoute(tr.taps);
+  for (const f of fleets) if (f.route) addRoute(f.route.slice(f.seg));
+  for (const L of G.lanes) {
+    const A = S[L.a].cur, B = S[L.b].cur;
+    qd.subVectors(B, A); const len = qd.length();
+    L.mesh.position.addVectors(A, B).multiplyScalar(.5);
+    L.mesh.quaternion.setFromUnitVectors(up, qd.normalize());
+    let w = 1, op = L.type === 'dormant' ? .4 : .62, col = L.colBase;
+    if (lens === 1) { col = GREY; op = .4; w = .8; }
+    if (lens === 2) { op = L.type === 'dormant' ? .7 : 1; w = 1.7; }
+    const touch = state.sel >= 0 && (L.a === state.sel || L.b === state.sel);
+    if (touch) { op = 1; w *= 1.7; if (lens === 1) col = L.colBase; }
+    if (routeSet.has(L.i)) { col = WHITE; op = 1; w = 2.3; }
+    const r = LANE[L.type].r * w * kd;
+    L.mesh.scale.set(r, len, r);
+    const m = L.mesh.material;
+    m.color.copy(col);
+    m.opacity = L.type === 'narrow' ? op * (.82 + .18 * Math.sin(t * 6 + L.i)) : op;
+    if (L.type === 'dormant') { m.map.repeat.set(1, Math.max(1, len / 1.2)); }
+    else if (L.type === 'deep') { m.map.repeat.set(1, Math.max(1, len / 6)); m.map.offset.y = -t * .35; }
+  }
+  // drop lines & floor
+  const dp = world.dropPos, fo = 1 - me;
+  for (const s of S) { const o = s.i * 6; dp[o] = s.cur.x; dp[o + 1] = s.cur.y; dp[o + 2] = s.cur.z; dp[o + 3] = s.cur.x; dp[o + 4] = world.floorY; dp[o + 5] = s.cur.z; }
+  world.drops.geometry.attributes.position.needsUpdate = true;
+  world.drops.material.opacity = .32 * fo; world.drops.visible = fo > .02;
+  world.grid.material.opacity = .5 * fo; world.grid.visible = fo > .02;
+  // fleets
+  const m = cam.matrixWorld.elements, camUp = new V(m[4], m[5], m[6]), camRight = new V(m[0], m[1], m[2]);
+  fleets.forEach((f, idx) => {
+    if (f.route) {
+      const a = f.route[f.seg], b = f.route[f.seg + 1], L = laneBetween(G, a, b);
+      f.prog += dt / (L.t * .7);
+      f.pos.lerpVectors(S[a].cur, S[b].cur, Math.min(1, f.prog));
+      if (f.prog >= 1) { f.seg++; f.prog = 0; f.at = b; if (f.seg >= f.route.length - 1) { f.route = null; toast(`${f.name} arrived at ${S[b].name}`); } }
+    } else f.pos.copy(S[f.at].cur);
+    f.pos.addScaledVector(camUp, 1.5 * kd).addScaledVector(camRight, (idx ? .8 : -.8) * kd);
+    f.sprite.position.copy(f.pos);
+    const fs = (state.selFleet === f || (state.preview && state.preview.fleet === f) ? 1.6 : 1.25) * kd;
+    f.sprite.scale.set(fs, fs, 1);
+  });
+  // rings: selection + test targets
+  const marks = [];
+  if (state.sel >= 0) marks.push([state.sel, '#ffffff']);
+  if (tr && test.live) { (tr.marks || []).forEach((i, k) => marks.push([i, k ? '#ff6ec7' : '#7fdcff'])); }
+  if (state.preview && state.preview.to >= 0) marks.push([state.preview.to, '#ffffff']);
+  world.rings.forEach((r, k) => {
+    const mk = marks[k]; r.visible = !!mk; if (!mk) return;
+    r.position.copy(S[mk[0]].cur); const rs = 2.6 * kd * (1 + .08 * Math.sin(t * 4)); r.scale.set(rs, rs, 1); r.material.color.set(mk[1]);
+  });
+  // labels
+  const tgts = new Set(marks.map(x => x[0]));
+  for (const s of S) {
+    const p = toScreen(s.cur);
+    if (p.behind) { s.el.style.opacity = 0; continue; }
+    const d = cam.position.distanceTo(s.cur);
+    let op = state.chart ? 1 : clamp(1.15 - (d - (cs.dist - 18)) / 50, .28, 1);
+    if (lens === 2 && !tgts.has(s.i)) op *= .8;
+    if (tgts.has(s.i)) op = 1;
+    s.el.style.opacity = op.toFixed(2);
+    s.el.style.transform = `translate3d(${(p.x + 10).toFixed(1)}px,${(p.y - 7).toFixed(1)}px,0)`;
+    s.el.style.color = lens === 1 && s.owner >= 0 ? FAC[s.owner].col : '';
+    s.el.classList.toggle('sel', s.i === state.sel);
+    s.el.classList.toggle('tgt', tgts.has(s.i) && s.i !== state.sel);
+  }
+  if (test && test.live && tr) {
+    const el = $('#tTime'); const sec = (now - tr.t0) / 1000; if (el) el.textContent = sec.toFixed(1) + ' s';
+    if (sec > 90) finishTrial(false, 'timed out');
+  }
+  ren.render(scene, cam);
+  requestAnimationFrame(frame);
+}
+
+function start(data) {
+  resize();
+  build(data && data.seed ? data.seed : 20251);
+  let seen = false; try { seen = localStorage.getItem('lr-help') === '1'; } catch (e) {}
+  if (!seen) help();
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>

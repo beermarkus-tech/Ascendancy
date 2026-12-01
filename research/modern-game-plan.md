@@ -11,7 +11,7 @@ Companion document: [`ascendancy-research.md`](./ascendancy-research.md)
 
 > Spin a living star cluster between your fingers. Grow strange worlds tile by tile on glowing globes. Design every ship you fly, part by part, and watch it fight exactly the way you built it. Meet eleven other species, each with its own voice, song and secret, in a dark and beautiful cluster that remembers what you did.
 
-**Platform:** iPad and Android tablets first. Phone and PC/Steam follow, built from the same codebase.
+**Platform:** Android tablets and iPad first. The reference test device is a **Samsung Galaxy Tab S10 Ultra** (14.6", 2960×1848). Phone and PC/Steam follow, built from the same codebase.
 **Genre:** single-player turn-based 4X, with async multiplayer after launch.
 **Session shape:** 15–40 minute play sessions. A full game takes 3–4 hours on a small cluster and 8–12 hours on a standard one.
 **Business model:** premium, with no ads, no energy timers and no loot boxes. Paid expansions add new factions.
@@ -341,7 +341,8 @@ Space should feel like **the deep ocean at night**: vast black, where life and l
 - **UI:** a dark smoked-glass console with fine luminous linework and slightly organic curves. It should feel like **piloting an instrument, not filling in a spreadsheet**. Use a readable humanist sans for UI text and a distinctive display face for titles.
 
 ### 12.3 Tablet rendering targets
-- Target devices: iPad with A14 or M1 and newer; Android tablets with Snapdragon 8 Gen 1 or equivalent and newer.
+- Target devices: Android tablets with Snapdragon 8 Gen 1 / Dimensity 9000 or equivalent and newer (reference: **Galaxy Tab S10 Ultra**, Dimensity 9300+); iPad with A14 or M1 and newer.
+- Lay out for both a 14.6" 16:10 Android tablet and an 11" iPad, and test on a mid-range Android tablet as the minimum spec.
 - 60 fps for UI and map interaction, with a 30 fps fallback for heavy combat on lower devices.
 - GPU instancing for stars and ships, LODs for ships and planets, baked lighting for portraits.
 - **Battery Saver mode:** 30 fps, reduced bloom, and the render loop pauses when idle.
@@ -531,4 +532,6 @@ Creative director/designer, systems designer, AI engineer (×2), gameplay engine
 2. Build a **paper prototype** of the hex-globe planet puzzle and the shaped-part shipwright. Cheap, and both can be tested this month.
 3. Commission an **art target frame** (one system, one planet and one faction's ship at final quality) and a **one-minute faction theme demo**.
 4. Spin up the **LumenSim** repository skeleton: deterministic core, a command log and a headless runner.
-5. Start prototype 1: a hex globe with touch placement in Unity on an iPad.
+5. Start prototype 1: a hex globe with touch placement in Unity on an Android tablet (Galaxy Tab S10 Ultra).
+
+**Status:** paper prototypes for Q1 and Q2 are in `prototypes/paper/`. A browser prototype for Q3, the 3D cluster, is in `prototypes/starmap/`.
