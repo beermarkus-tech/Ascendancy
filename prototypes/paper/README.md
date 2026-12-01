@@ -30,6 +30,10 @@ Question 3, whether a 3D cluster map is readable on a tablet, can't be tested on
 2. **Shipwright:** read the rules, design a fleet with a budget of 30, then run *The Gauntlet* against the three rival cards.
 3. Fill in the logs and the feedback form. The logs are your first balance data.
 
+## Version
+
+The current print is **v0.2**. The version is printed in every page footer. v0.2 applies fixes found by the [rules simulator](../simulation/README.md): milestone research scoring, Population ×1, smaller adjacency bonuses, Relic Digs capped at 4 Exotics, ablative Plating and Shields, damage-value victory, a bigger Skiff, a cheaper Cruiser, a stronger Void Ripper, and re-specced rival fleets ordered by difficulty.
+
 ## Changing numbers
 
 Every cost, yield, hull, part and planet layout is defined at the top of [`make_prototypes.py`](./make_prototypes.py) (`BUILDINGS`, `PLANETS`, `HULLS`, `PARTS`, `ENEMIES`). Edit the values, regenerate the PDFs and reprint:
@@ -40,4 +44,4 @@ python3 make_prototypes.py          # writes the three PDFs next to the script
 
 Requires Python 3 and `reportlab` (`pip install reportlab`). It uses the DejaVu fonts if installed and falls back to Helvetica.
 
-Change **one rule at a time** between sessions and write the version number on each log sheet.
+Change **one rule at a time** between sessions, bump `VERSION` in the script, and run `python3 ../simulation/sim.py --variants` to see the effect before reprinting.

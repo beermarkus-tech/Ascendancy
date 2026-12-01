@@ -39,6 +39,7 @@ if os.path.exists(_DJ + "DejaVuSans.ttf") and os.path.exists(_DJ + "DejaVuSans-B
     FONT, FONT_B = "DejaVu", "DejaVu-Bold"
 
 PAGE_W, PAGE_H = A4
+VERSION = "v0.2"  # bump on every rules change; printed on every page
 MARGIN = 12 * mm
 
 ST_H1 = ParagraphStyle("h1", fontName=FONT_B, fontSize=17, leading=21, spaceAfter=4)
@@ -61,7 +62,7 @@ def li(text):
 def footer(c, label):
     c.setFont(FONT, 7)
     c.setFillColor(colors.HexColor("#777777"))
-    c.drawString(MARGIN, 7 * mm, f"Lumen Reach · paper prototype · {label}")
+    c.drawString(MARGIN, 7 * mm, f"Lumen Reach · paper prototype {VERSION} · {label}")
     c.drawRightString(PAGE_W - MARGIN, 7 * mm, f"page {c.getPageNumber()}  ·  print at 100% (actual size), A4")
     c.setFillColor(INK)
 
@@ -292,15 +293,15 @@ BUILDINGS = [
     ("HAB", "Habitat", "HAB", "3", "0", "G1 · Cap +2",
      "SMOG: -1 G if next to a Foundry, unless it is also next to a Filter Spire.", "-", "#3f8f3b", 12),
     ("FND", "Foundry", "FND", "4", "1", "I2",
-     "+1 I for each adjacent Foundry (max +2).", "-", "#b8492b", 12),
+     "+1 I if adjacent to at least one other Foundry.", "-", "#b8492b", 12),
     ("LAB", "Lab", "LAB", "4", "1", "S2",
-     "+2 S if adjacent to a Node tile.", "-", "#2f6db5", 10),
+     "+1 S if adjacent to a Node tile.", "-", "#2f6db5", 10),
     ("FLT", "Filter Spire", "FLT", "2", "0", "G1",
      "Protects adjacent Habitats from Smog.", "-", "#5a8a8a", 6),
     ("ARC", "Archive", "ARC", "6", "1", "S1",
      "+1 S for each adjacent Lab.", "8 S", "#5b4fa8", 4),
     ("DIG", "Relic Dig", "DIG", "5", "1", "+1 Exotic / cycle",
-     "Node tiles only.", "-", "#a07a12", 5),
+     "Node tiles only. Exhausted after 4 Exotics.", "-", "#a07a12", 5),
     ("SPR", "Lumen Spire", "SPR", "12", "2", "+12 points (end)",
      "Wonder. Node tile only. One per game.", "25 S", "#d4a017", 2),
 ]
@@ -443,7 +444,7 @@ def page_tracker(c, cycles=12):
     y = PAGE_H - MARGIN - 16 * mm - th - 10 * mm
     c.setFont(FONT_B, 11)
     c.drawString(MARGIN, y, "Final score")
-    items = [("Population × 2", ""), ("Total Insight ÷ 2 (round down)", ""), ("Exotics × 3", ""),
+    items = [("Population × 1", ""), ("Research milestones reached × 3", ""), ("Exotics × 3", ""),
              ("Lumen Spire (12)", ""), ("TOTAL", "")]
     y -= 7 * mm
     c.setFont(FONT, 9)
@@ -452,9 +453,9 @@ def page_tracker(c, cycles=12):
         c.line(MARGIN + 70 * mm, y - 1, MARGIN + 95 * mm, y - 1)
         y -= 7 * mm
     c.setFont(FONT, 8)
-    c.drawString(MARGIN + 110 * mm, y + 33 * mm, "Provisional targets (help us calibrate!):")
-    c.drawString(MARGIN + 110 * mm, y + 27 * mm, "Medium world: Bronze 35 · Silver 50 · Gold 65")
-    c.drawString(MARGIN + 110 * mm, y + 21 * mm, "Large world:  Bronze 40 · Silver 58 · Gold 75")
+    c.drawString(MARGIN + 110 * mm, y + 33 * mm, "Targets (from 1000s of simulated games):")
+    c.drawString(MARGIN + 110 * mm, y + 27 * mm, "Medium & large worlds: Bronze 20 · Silver 35 · Gold 50")
+    c.drawString(MARGIN + 110 * mm, y + 21 * mm, "Milestones: Insight 8 · 15 · 25 · 35 · 50")
     c.drawString(MARGIN + 110 * mm, y + 15 * mm, "Tutorial (8 cycles): just finish it :)")
     footer(c, "Prototype 1 · colony log")
     c.showPage()
@@ -515,11 +516,12 @@ def planet_rules_story():
     s.append(table(data, [24 * mm, 9 * mm, 9 * mm, 20 * mm, 30 * mm], font_size=7.0))
     s.append(Spacer(1, 4))
     s.append(Paragraph("End of game & score", ST_H2))
-    s.append(li("Population × 2"))
-    s.append(li("Total Insight ÷ 2 (round down)"))
+    s.append(li("Population × 1"))
+    s.append(li("Research milestones: 3 points for each Insight total reached of 8, 15, 25, 35 and 50 (max 15)"))
     s.append(li("Exotics × 3"))
-    s.append(li("Lumen Spire: +12"))
-    s.append(Paragraph("Leftover Industry scores nothing. Compare with the provisional targets on the colony log.", ST_P))
+    s.append(li("Lumen Spire: +12 (it needs 2 Population to staff it at the end)"))
+    s.append(Paragraph("Leftover Industry scores nothing. Compare with the targets on the colony log.", ST_P))
+    s.append(Paragraph("Token counts are <b>not</b> a limit: if you run out of a token, write it in pencil.", ST_P))
     s.append(Paragraph("Worked example (cycle 1)", ST_H2))
     s.append(Paragraph(
         "Hub on a Forge tile → G1 I3 S1. Stockpile 5 + 3 = 8 I, Insight 1. Growth: Pop 2 → 3 (cap 3). "
@@ -558,12 +560,12 @@ def rect(w, h, minus=()):
 
 
 HULLS = [
-    dict(name="Skiff", cells=rect(2, 3), cost=2, hp=3, mass=1, hit=5, speed=3, note="Evasive. Passes Narrow lanes."),
+    dict(name="Skiff", cells=rect(2, 4), cost=3, hp=4, mass=1, hit=5, speed=3, note="Evasive. Passes Narrow lanes."),
     dict(name="Corvette", cells=rect(3, 4), cost=5, hp=6, mass=2, hit=4, speed=2, note="Escort. Passes Narrow lanes."),
     dict(name="Frigate", cells=rect(4, 5, minus={(0, 0), (3, 0), (0, 4), (3, 4)}), cost=9, hp=10, mass=4,
          hit=4, speed=2, note="Line ship. Passes Narrow lanes."),
-    dict(name="Cruiser", cells=rect(5, 6, minus={(0, 0), (4, 0), (0, 5), (4, 5), (0, 1), (4, 1)}), cost=16, hp=16,
-         mass=8, hit=3, speed=1, note="Big target. Too heavy for Narrow lanes."),
+    dict(name="Cruiser", cells=rect(5, 6, minus={(0, 0), (4, 0), (0, 5), (4, 5), (0, 1), (4, 1)}), cost=16, hp=20,
+         mass=8, hit=4, speed=1, note="Flagship. Too heavy for Narrow lanes."),
 ]
 
 # Parts: name, shape cells, cost, power(+supply / -draw), heat, family, effect, copies, colour
@@ -574,10 +576,10 @@ PARTS = [
     ("Thruster", [(0, 0), (0, 1)], 1, -1, 0, "Drive", "+1 speed", 6, "#9a9a9a"),
     ("Railgun", [(0, 0), (1, 0), (2, 0)], 2, -1, +1, "Kinetic", "2 dice", 8, "#c0583a"),
     ("Beam Lance", [(0, 0), (0, 1), (1, 0)], 3, -2, +2, "Beam", "2 dice, hits 1 easier", 6, "#3a72b8"),
-    ("Void Ripper", [(0, 0), (1, 0), (2, 0), (1, 1)], 5, -3, +2, "Exotic", "2 dice, ignores Plating & Shields", 3,
+    ("Void Ripper", [(0, 0), (1, 0), (2, 0), (1, 1)], 4, -2, +2, "Exotic", "3 dice, ignores Plating & Shields", 3,
      "#7a4fb5"),
-    ("Plating", [(0, 0)], 1, 0, 0, "Defense", "blocks 1 Kinetic hit / round", 12, "#5f646e"),
-    ("Shield Emitter", [(0, 0), (1, 0)], 2, -1, 0, "Defense", "blocks 2 Beam hits / round", 6, "#4fa3d9"),
+    ("Plating", [(0, 0)], 1, 0, 0, "Defense", "blocks 2 Kinetic hits per battle", 12, "#5f646e"),
+    ("Shield Emitter", [(0, 0), (1, 0)], 2, -1, 0, "Defense", "blocks 3 Beam hits per battle", 6, "#4fa3d9"),
     ("Point Defense", [(0, 0)], 1, -1, 0, "Defense", "cancels 1 Exotic hit / round", 4, "#5f646e"),
     ("Armor Block", [(0, 0), (1, 0), (0, 1), (1, 1)], 2, 0, 0, "Defense", "+4 HP", 4, "#5f646e"),
     ("Mirror Lattice", [(1, 0), (2, 0), (0, 1), (1, 1)], 4, -2, 0, "Oddity",
@@ -589,19 +591,19 @@ PARTS = [
      "#d4a017"),
 ]
 
-ENEMIES = [
-    dict(name="IRON WALL", style="Kinetic brute",
-         ships=[("Cruiser 'Anvil'", 16, 3, 1, "2 Railguns (4 kinetic dice)", "Plating 4", "Fires last, hit on 3+")],
-         cost=29, hint="One huge, armoured target. Plating eats your railguns. What gets through?"),
-    dict(name="LANCE PACK", style="Beam wolfpack",
-         ships=[("Corvette 'Fang' ×2", 6, 4, 2, "Beam Lance each (2 beam dice, hit 1 easier)", "—", "—"),
-                ("Skiff 'Spark'", 3, 5, 3, "1 Railgun (2 kinetic dice)", "—", "—")],
-         cost=28, hint="Fast and precise, but fragile. Shields? Speed? Numbers?"),
-    dict(name="GHOST CHOIR", style="Exotic trickster",
-         ships=[("Frigate 'Hush'", 10, 4, 2, "Void Ripper (2 exotic dice)", "Point Defense 1",
+ENEMIES = [  # ordered roughly easy -> hard (simulated median win rate of random fleets: ~60% / ~60% / ~27%)
+    dict(name="GHOST CHOIR", style="Exotic trickster · easiest",
+         ships=[("Frigate 'Hush'", 10, 4, 2, "Void Ripper (3 exotic dice)", "Point Defense 1",
                  "Quiet Hull: untargetable in round 1"),
-                ("Skiff 'Spark'", 3, 5, 3, "1 Railgun (2 kinetic dice)", "—", "—")],
-         cost=29, hint="The Ripper ignores your armour. Kill it fast — or outlast it?"),
+                ("Skiff 'Spark'", 4, 5, 3, "1 Railgun (2 kinetic dice)", "—", "—")],
+         cost=29, hint="The Ripper ignores your armour. Kill it fast, or outlast it?"),
+    dict(name="LANCE PACK", style="Beam wolfpack · medium",
+         ships=[("Corvette 'Fang' ×2", 6, 4, 2, "Beam Lance each (2 beam dice, hit 1 easier)", "—", "—")],
+         cost=22, hint="Fast and precise, but fragile. Shields? Speed? Numbers?"),
+    dict(name="IRON WALL", style="Kinetic brute · hardest",
+         ships=[("Cruiser 'Anvil'", 20, 4, 1, "2 Railguns (4 kinetic dice)", "Plating 3 (blocks 6 kinetic hits)",
+                 "Fires last")],
+         cost=28, hint="One huge, armoured target. Its Plating soaks your first railgun hits. What gets through?"),
 ]
 
 
@@ -775,8 +777,8 @@ def page_enemies(c):
     c.setFont(FONT_B, 10)
     c.drawString(MARGIN, y - 2 * mm, "Damage tracks (tick boxes, or use a pencil and erase between battles)")
     y -= 7 * mm
-    for label, n in [("Cruiser 16", 16), ("Frigate 10", 10), ("Corvette 6", 6), ("Corvette 6", 6),
-                     ("Skiff 3", 3), ("Skiff 3", 3), ("____ ", 16), ("____ ", 16)]:
+    for label, n in [("Cruiser 20", 20), ("Frigate 10", 10), ("Corvette 6", 6), ("Corvette 6", 6),
+                     ("Skiff 4", 4), ("Skiff 4", 4), ("____ ", 20), ("____ ", 20)]:
         c.setFont(FONT, 7.5)
         c.drawString(MARGIN, y - 3.2 * mm, label)
         for i in range(n):
@@ -850,9 +852,9 @@ def ship_rules_story():
                      str(h["speed"]), str(h["mass"])])
     s.append(table(data, [17 * mm, 11 * mm, 10 * mm, 9 * mm, 12 * mm, 11 * mm, 11 * mm], font_size=7.2))
     s.append(Paragraph(
-        "Bigger hulls hold more per cell but cost more per cell, and they are <b>easier to hit</b>. "
-        "That is deliberate: we are testing whether small hulls stay useful.", ST_SMALL))
-    s.append(Paragraph("3. Fight (up to 3 rounds)", ST_H2))
+        "Bigger hulls hold more per cell but cost more per cell, and Skiffs are <b>hard to hit</b>. "
+        "That is deliberate: we are testing whether every hull size stays useful.", ST_SMALL))
+    s.append(Paragraph("3. Fight (up to 4 rounds)", ST_H2))
     s.append(Paragraph("<b>Start of round:</b> resolve Tether Lance and Quiet Hull.", ST_P))
     s.append(Paragraph(
         "<b>Firing order:</b> ships fire in order of <b>Speed</b> (hull speed + Thrusters), highest first. Ships with "
@@ -863,14 +865,15 @@ def ship_rules_story():
         "the target's <i>Hit on</i> number. <b>Beam</b> weapons hit on one less (e.g. 3+ instead of 4+). "
         "A roll of 6 always hits; a 1 always misses.", ST_P))
     s.append(Paragraph("<b>Defend:</b> each hit deals 1 damage, unless blocked:", ST_P))
-    s.append(li("<b>Kinetic</b> hits are blocked by <b>Plating</b> (each Plating blocks 1 per round)."))
-    s.append(li("<b>Beam</b> hits are blocked by <b>Shields</b> (each Emitter blocks 2 per round)."))
+    s.append(li("<b>Kinetic</b> hits are blocked by <b>Plating</b>: each Plating soaks 2 Kinetic hits <b>per battle</b>, then it is spent."))
+    s.append(li("<b>Beam</b> hits are blocked by <b>Shields</b>: each Emitter soaks 3 Beam hits <b>per battle</b>, then it is spent."))
     s.append(li("<b>Exotic</b> hits ignore Plating and Shields; only <b>Point Defense</b> cancels them (1 per round)."))
     s.append(Paragraph(
         "<b>End of round:</b> apply Overheat damage. A ship at 0 HP is destroyed.", ST_P))
     s.append(Paragraph(
-        "<b>Winner:</b> after 3 rounds, or when one side is gone, add up the cost of each side's surviving ships "
-        "(damaged ships count fully). Higher value wins. Equal is a draw.", ST_P))
+        "<b>Winner:</b> after 4 rounds, or when one side is gone, each side scores the <b>damage value</b> it dealt: "
+        "for every enemy ship, its cost × (damage taken ÷ its HP). A destroyed ship counts its full cost. "
+        "Higher score wins; within 1 point is a draw. (Unspent budget no longer matters.)", ST_P))
     s.append(Paragraph("Parts reference", ST_H2))
     data = [["Part", "Cells", "Cost", "Pwr", "Heat", "Effect"]]
     for p in PARTS:

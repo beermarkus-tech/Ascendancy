@@ -1,0 +1,320 @@
+<title>Lumen Reach Creative Briefs</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a commissioning brief, calm and exact, with the game's own mood in its figures
+   IDEA a studio brief sheet: decisions first, then the drawn composition and the stem stack the contractor builds from
+   PICTURE an SVG composition sketch of the requested target frame; later an SVG stem-stack timeline for the music
+   COLOUR paper white / night ink; abyss navy figures; cyan lane, violet deep, gold node, faction teal-blue accents
+   TYPE Saira Semi Condensed (headings, the game's display face) + Inter (text)
+   LAYOUT laptop: title + summary left, deliverable figures right; sections as text beside figure. phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0e18);--ink:light-dark(#121722,#e7ecf6);--dim:light-dark(#4d5668,#9aa5ba);--rule:light-dark(#dfe4ec,#232b3c);--panel:light-dark(#f3f6fa,#111827);--abyss:#05070d;--cyan:#7fdcff;--violet:#b388ff;--gold:#f2c94c;--you:#6dff9e;--wyrm:#5b8cff;--acc:light-dark(#0f6b8a,#7fdcff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1200px;margin:0 auto}
+h1,h2,h3{font-family:'Saira Semi Condensed',sans-serif;letter-spacing:-.01em;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,4.4vw,50px)}
+h2{font-size:clamp(26px,3vw,34px);margin-bottom:10px}
+h3{font-size:20px;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+ul{margin:0 0 12px;padding-left:20px;max-width:68ch}
+li{margin:3px 0}
+.lede{font-size:18px;color:var(--dim);margin-top:12px}
+.top{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,3vw,44px);align-items:start}
+.asks{display:grid;gap:12px;margin-top:22px}
+.ask{border-left:3px solid var(--acc);padding:4px 0 4px 14px}
+.ask b{display:block;font-family:'Saira Semi Condensed',sans-serif;font-size:19px}
+.ask span{color:var(--dim);font-size:15px}
+.fig{position:relative;background:var(--abyss);border-radius:14px;overflow:hidden}
+.fig svg{display:block;width:100%;height:auto}
+.cap{font-size:14px;color:var(--dim);margin-top:8px}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+nav .in{display:flex;gap:18px;flex-wrap:wrap;padding:10px max(5vw,16px);max-width:1290px;margin:0 auto;font-size:15px}
+nav a{color:var(--ink);text-decoration:none;font-weight:600}
+nav a:hover{color:var(--acc)}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,44px)}
+.sw{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px;margin:10px 0 16px}
+.sw div{border:1px solid var(--rule);border-radius:10px;overflow:hidden;font-size:13px}
+.sw i{display:block;height:44px}
+.sw span{display:block;padding:6px 8px}
+.sw code{font-size:13px;color:var(--dim)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 16px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--dim);font-size:14px}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+.panel{background:var(--panel);border-radius:12px;padding:16px 18px;margin:10px 0 16px}
+.panel p:last-child,.panel ul:last-child{margin-bottom:0}
+.do{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.do h4{margin:0 0 6px;font:600 15px Inter,sans-serif}
+hr{border:0;border-top:1px solid var(--rule);margin:0}
+footer{color:var(--dim);font-size:14px}
+@media(max-width:860px){.top,.two,.do{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<section class="band">
+  <div class="wrap top">
+    <div>
+      <h1>Lumen Reach: art and music target briefs</h1>
+      <p class="lede">Two small commissions that fix the look and sound of an original tablet strategy game before production starts. Each is one finished piece, not a full asset set.</p>
+      <div class="asks">
+        <div class="ask"><b>Art: one target frame, one alien portrait, one ship</b><span>Finished quality. About 3–4 weeks. Layered source files.</span></div>
+        <div class="ask"><b>Music: one faction theme with three stems, one ambient loop</b><span>About 60–90 s plus 2 min loop. About 2–3 weeks. WAV stems.</span></div>
+        <div class="ask"><b>Both: original work, full rights to us</b><span>Used to brief the production team and for store and pitch material.</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="fig" aria-label="Composition sketch of the requested target frame">
+        <svg viewBox="0 0 740 462" role="img">
+          <defs>
+            <radialGradient id="neb" cx=".72" cy=".3" r=".7"><stop offset="0" stop-color="#1d2350"/><stop offset=".55" stop-color="#0b1024"/><stop offset="1" stop-color="#05070d"/></radialGradient>
+            <radialGradient id="pl" cx=".38" cy=".36" r=".7"><stop offset="0" stop-color="#3a6b8f"/><stop offset=".6" stop-color="#163049"/><stop offset="1" stop-color="#060b14"/></radialGradient>
+            <radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#7fdcff" stop-opacity=".9"/><stop offset="1" stop-color="#7fdcff" stop-opacity="0"/></radialGradient>
+            <clipPath id="pc"><circle cx="300" cy="250" r="150"/></clipPath>
+            <pattern id="hex" width="26" height="22.5" patternUnits="userSpaceOnUse"><path d="M13 0l13 7.5v15M13 0L0 7.5v15" fill="none" stroke="#7fdcff" stroke-opacity=".35" stroke-width="1"/></pattern>
+          </defs>
+          <rect width="740" height="462" fill="url(#neb)"/>
+          <g fill="#cfd8ff" id="stars"></g>
+          <circle cx="300" cy="250" r="150" fill="url(#pl)"/>
+          <g clip-path="url(#pc)">
+            <rect x="150" y="100" width="300" height="300" fill="url(#hex)"/>
+            <path d="M360 110 A150 150 0 0 1 360 390 A190 150 0 0 0 360 110Z" fill="#000" opacity=".55"/>
+            <g fill="#ffd36a"><circle cx="395" cy="230" r="2.2"/><circle cx="408" cy="248" r="1.8"/><circle cx="390" cy="262" r="2"/><circle cx="416" cy="222" r="1.5"/><circle cx="402" cy="281" r="1.6"/></g>
+            <g fill="#6dff9e" opacity=".85"><rect x="262" y="205" width="12" height="10" rx="2"/><rect x="288" y="218" width="12" height="10" rx="2"/><rect x="250" y="232" width="12" height="10" rx="2"/></g>
+            <polygon points="318,262 330,255 342,262 338,276 322,276" fill="#f2c94c"/>
+          </g>
+          <circle cx="300" cy="250" r="150" fill="none" stroke="#7fdcff" stroke-opacity=".5" stroke-width="2"/>
+          <ellipse cx="300" cy="250" rx="235" ry="62" fill="none" stroke="#b388ff" stroke-opacity=".45" stroke-width="1.5" stroke-dasharray="5 7"/>
+          <g transform="translate(548 168) rotate(-12)">
+            <path d="M0 0 L70 -14 L104 0 L70 14Z" fill="#253247" stroke="#9fb6d6" stroke-width="1.5"/>
+            <rect x="22" y="-8" width="16" height="16" fill="#6dff9e" opacity=".75"/><rect x="44" y="-6" width="18" height="12" fill="#7fdcff" opacity=".7"/>
+            <circle cx="-6" cy="0" r="12" fill="url(#glow)"/>
+          </g>
+          <g transform="translate(560 330)">
+            <path d="M0 0 C30 -30 70 -30 96 -6 C70 18 30 20 0 0Z" fill="#14233f" stroke="#5b8cff" stroke-width="1.5"/>
+            <circle cx="70" cy="-8" r="4" fill="#5b8cff"/><circle cx="52" cy="-2" r="3" fill="#5b8cff" opacity=".7"/>
+          </g>
+          <rect x="0" y="406" width="740" height="56" fill="#0d1424" opacity=".88"/>
+          <rect x="14" y="418" width="64" height="32" rx="8" fill="none" stroke="#9aa5ba" stroke-opacity=".6"/>
+          <rect x="88" y="418" width="64" height="32" rx="8" fill="none" stroke="#9aa5ba" stroke-opacity=".6"/>
+          <rect x="604" y="414" width="122" height="40" rx="10" fill="none" stroke="#7fdcff" stroke-width="1.5"/>
+          <g font-family="Inter,sans-serif" font-size="14" fill="#e7ecf6">
+            <text x="150" y="88">1 · planet: hex-tiled globe, your colony</text>
+            <text x="512" y="132">2 · your designed Frigate</text>
+            <text x="508" y="378">3 · rival faction ship</text>
+            <text x="622" y="439">End cycle</text>
+            <text x="18" y="400" fill="#9aa5ba">4 · UI dock (separate layer)</text>
+          </g>
+        </svg>
+      </div>
+      <p class="cap">Composition sketch for the target frame. Placement is a starting point; the artist should propose three thumbnails.</p>
+    </div>
+  </div>
+</section>
+
+<nav><div class="in"><a href="#game">The game</a><a href="#look">Look</a><a href="#art">Art brief</a><a href="#music">Music brief</a><a href="#terms">Terms and process</a></div></nav>
+
+<section class="band" id="game">
+  <div class="wrap two">
+    <div>
+      <h2>The game in one paragraph</h2>
+      <p><b>Lumen Reach</b> (working title) is a turn-based space strategy game for tablets. You spin a 3D star cluster between your fingers, grow strange worlds tile by tile on glowing globes, design every ship you fly part by part, and meet eleven other species, each with its own voice and song. It is single-player first, premium, with no ads or in-app purchases.</p>
+      <p>The feeling we want is <b>quiet wonder</b>: a dark, beautiful cluster that feels like diving into the deep ocean at night, where every light means something. The game is also gently strange and a little whimsical, never grim military sci-fi.</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">Five pillars every asset serves</h3>
+      <ul>
+        <li><b>The universe is in your hands.</b> Things look like physical, lit miniatures you could hold.</li>
+        <li><b>You author your empire.</b> Planets and ships visibly show the player's choices.</li>
+        <li><b>Strange, memorable others.</b> Aliens are truly alien, each with a distinct identity.</li>
+        <li><b>Quiet wonder.</b> Restraint: deep blacks, precious light, lonely melody.</li>
+        <li><b>Respect the player's time.</b> Everything reads clearly on an 11–14.6 inch tablet.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<hr>
+
+<section class="band" id="look">
+  <div class="wrap two">
+    <div>
+      <h2>Bioluminescent abyss</h2>
+      <p>Space is a near-black blue ground. Light is rare and carries meaning: cyan for fast travel lanes, violet for slow deep lanes, gold for ancient relic sites, ember red for industry, ice blue for research, and one signature hue per faction.</p>
+      <p>Systems should feel like <b>lit dioramas in a dark display case</b>: rim light, soft bloom, shallow depth of field when close, and three to five clear depth layers.</p>
+      <h3>Look and listen for mood, not to copy</h3>
+      <ul>
+        <li>Deep-sea photography of bioluminescent animals: siphonophores, comb jellies, anglerfish.</li>
+        <li>Space-telescope colour images of nebulae, for the palette of the far background only.</li>
+        <li>Tilt-shift and miniature photography, for the diorama scale.</li>
+        <li>Mid-1990s pre-rendered CGI space games, for warmth and sincerity, made with today's lighting.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="sw">
+        <div><i style="background:#05070d"></i><span>Abyss ground<br><code>#05070D</code></span></div>
+        <div><i style="background:#0b1020"></i><span>Deep navy<br><code>#0B1020</code></span></div>
+        <div><i style="background:#7fdcff"></i><span>Swift lane<br><code>#7FDCFF</code></span></div>
+        <div><i style="background:#b388ff"></i><span>Deep lane<br><code>#B388FF</code></span></div>
+        <div><i style="background:#f2c94c"></i><span>Relic gold<br><code>#F2C94C</code></span></div>
+        <div><i style="background:#ff7a4d"></i><span>Forge ember<br><code>#FF7A4D</code></span></div>
+        <div><i style="background:#6dff9e"></i><span>Player faction<br><code>#6DFF9E</code></span></div>
+        <div><i style="background:#5b8cff"></i><span>Lumenwyrm Deep<br><code>#5B8CFF</code></span></div>
+      </div>
+      <div class="do">
+        <div><h4>Yes</h4><ul><li>Organic, unfamiliar silhouettes</li><li>Light as information</li><li>Matte darks, crisp emissive edges</li><li>Readable at thumbnail size</li></ul></div>
+        <div><h4>No</h4><ul><li>Humanoids in costume</li><li>Grey generic military hardware</li><li>Neon cyberpunk or purple gradients</li><li>Colour as the only way to tell things apart</li></ul></div>
+      </div>
+    </div>
+  </div>
+</section>
+<hr>
+
+<section class="band" id="art">
+  <div class="wrap">
+    <h2>Art brief</h2>
+    <p>Three pieces that together prove the look. They will be shown on a <b>Samsung Galaxy Tab S10 Ultra</b> (2960 × 1848) and an 11 inch iPad, so test them at real size on a tablet.</p>
+    <div class="scroll"><table>
+      <tr><th>Piece</th><th>What it shows</th><th>Format</th></tr>
+      <tr><td><b>A. Target frame</b></td><td>A system view during play. Your colony planet fills the left half: a hex-tiled globe with about a third of its tiles built on, city lights spreading on the night side, and one gold relic site. Your Frigate (piece C) sits in orbit. A rival Lumenwyrm ship approaches from the dark. A slim, smoked-glass UI dock runs along the bottom with an End cycle button at bottom right.</td><td class="n">2960 × 1848 px<br>layered PSD or Krita<br>UI on its own layers</td></tr>
+      <tr><td><b>B. Faction portrait</b></td><td>The <b>Lumenwyrm Deep</b>: patient, ancient serpent-like beings from lightless ocean worlds. Their bodies are mostly dark and translucent, with patterns of soft blue light that pulse when they speak. Head and upper body, three-quarter view, in their own dim environment. Deliver the neutral expression plus two variants: pleased and threatened.</td><td class="n">2048 × 2048 px<br>layered, with separate light-pattern layer for animation</td></tr>
+      <tr><td><b>C. Ship turnaround</b></td><td>One player Frigate built from modular parts: hull, two weapon mounts, a shield emitter, radiators, drive. The design must read as <i>assembled from parts the player chose</i>. Front, side, top and three-quarter views, plus a parts breakdown sheet.</td><td class="n">4096 × 2304 px sheet<br>clean line plus colour</td></tr>
+    </table></div>
+    <h3>What success looks like</h3>
+    <ul>
+      <li>A stranger shown the target frame for five seconds says it looks calm, beautiful and a little mysterious.</li>
+      <li>At tablet size you can tell your planet, your ship, the rival ship and the UI apart in under a second.</li>
+      <li>The portrait looks unlike any familiar fictional alien, yet has a readable mood.</li>
+      <li>From the ship sheet a 3D artist could build modular parts that combine into many designs.</li>
+    </ul>
+    <h3>Milestones</h3>
+    <ol>
+      <li>Three thumbnails per piece (greyscale is fine). We pick one direction.</li>
+      <li>Value and colour rough. One round of feedback.</li>
+      <li>Final render with layered files. One round of polish notes.</li>
+    </ol>
+  </div>
+</section>
+<hr>
+
+<section class="band" id="music">
+  <div class="wrap two">
+    <div>
+      <h2>Music brief</h2>
+      <p class="lede" style="margin-top:0">Melodic, lonely, spacious. Ambient electronic pads meet solo instruments with a hint of western-epic melancholy: reverb-drenched guitar, a distant voice, a slow cello. Beautiful, never busy.</p>
+      <h3>1. Lumenwyrm Deep theme</h3>
+      <ul>
+        <li>60–90 seconds, 60–76 BPM, a minor or modal key (Dorian or Aeolian suit it).</li>
+        <li>A <b>4–8 note motif</b> that is recognisable even as a fragment. In the game, fragments of each met faction's motif get woven into the main cluster music.</li>
+        <li>Delivered as <b>three stems</b> of identical length, tempo and key that layer cleanly: <b>Calm</b> (the base), <b>Tense</b> (adds pulse and dissonance), <b>War</b> (adds percussion and low brass or synth weight).</li>
+        <li>Clean loop points, so the theme can repeat during long diplomacy scenes.</li>
+      </ul>
+      <h3>2. Cluster ambience loop</h3>
+      <ul>
+        <li>About 2 minutes, seamless loop. This plays under exploration for long stretches, so it must not tire the ear: slow movement, no strong hooks, room for faction motifs to sit on top.</li>
+      </ul>
+      <h3>Listen for mood, not to copy</h3>
+      <ul>
+        <li>Early-1980s analogue synth film scores, for the warm pads.</li>
+        <li>Classic ambient records of the late 70s and early 80s, for the space and patience.</li>
+        <li>Spaghetti-western scores, for the lonely guitar and voice.</li>
+        <li>Contemporary neo-classical film scoring, for the slow strings.</li>
+      </ul>
+      <p>The music must be original. Please do not quote or closely paraphrase existing melodies.</p>
+    </div>
+    <div>
+      <div class="fig" aria-label="Diagram of the three layered stems over time">
+        <svg viewBox="0 0 520 330" role="img">
+          <rect width="520" height="330" fill="#05070d"/>
+          <g font-family="Inter,sans-serif" font-size="14" fill="#e7ecf6">
+            <text x="20" y="34" font-weight="600">How the stems layer in the game</text>
+            <text x="20" y="92">Calm</text><text x="20" y="162">Tense</text><text x="20" y="232">War</text>
+            <text x="92" y="304" fill="#9aa5ba">exploring</text><text x="228" y="304" fill="#9aa5ba">rival nearby</text><text x="380" y="304" fill="#9aa5ba">battle</text>
+          </g>
+          <g id="wave"></g>
+          <g stroke="#9aa5ba" stroke-opacity=".35" stroke-dasharray="3 5"><line x1="210" y1="52" x2="210" y2="282"/><line x1="360" y1="52" x2="360" y2="282"/></g>
+        </svg>
+      </div>
+      <p class="cap">All three stems run in sync the whole time; the game fades Tense and War in and out. Each must work alone and combined.</p>
+      <h3>Technical delivery</h3>
+      <div class="scroll"><table>
+        <tr><th>Item</th><th>Spec</th></tr>
+        <tr><td>Format</td><td>WAV 48 kHz / 24-bit, plus OGG previews</td></tr>
+        <tr><td>Loudness</td><td>About −16 LUFS integrated for the full mix, true peak ≤ −1 dBTP</td></tr>
+        <tr><td>Small speakers</td><td>Must still carry on tablet speakers: check in mono, keep the sub-bass restrained</td></tr>
+        <tr><td>Files</td><td>Full mix, three stems, loop points noted in seconds, the project file if possible</td></tr>
+      </table></div>
+      <h3>Milestones</h3>
+      <ol>
+        <li>A 30 second sketch of the motif and palette. We react within a few days.</li>
+        <li>Full theme as a stereo mix.</li>
+        <li>Stems and the ambience loop, then a final mix after one round of notes.</li>
+      </ol>
+    </div>
+  </div>
+</section>
+<hr>
+
+<section class="band" id="terms">
+  <div class="wrap two">
+    <div>
+      <h2>Terms and process</h2>
+      <ul>
+        <li><b>Original work only.</b> No traced, photobashed-from-unlicensed or AI-generated source material in the final deliverables. Disclose any tools or stock with licences.</li>
+        <li><b>Rights.</b> Full transfer of rights (buyout) for the deliverables, or an exclusive perpetual licence for games and marketing. Portfolio use by the artist is welcome after our public announcement.</li>
+        <li><b>Confidentiality.</b> Please keep the project and its name private until announced.</li>
+        <li><b>Feedback.</b> One consolidated set of notes per milestone, within three working days.</li>
+        <li><b>Payment.</b> Typical split: 30% at start, 30% after the rough, 40% on final delivery.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">Rough budget guidance</h3>
+      <p>Freelance rates vary widely by region and experience. As an orientation for an independent project:</p>
+      <div class="scroll"><table>
+        <tr><th>Piece</th><th>Typical range</th></tr>
+        <tr><td>Target frame (A)</td><td class="n">about €1,500–4,000</td></tr>
+        <tr><td>Portrait with two variants (B)</td><td class="n">about €600–1,800</td></tr>
+        <tr><td>Ship turnaround sheet (C)</td><td class="n">about €500–1,500</td></tr>
+        <tr><td>Theme with stems plus loop</td><td class="n">about €800–2,500</td></tr>
+      </table></div>
+      <p style="font-size:14px;color:var(--dim)">Ranges are orientation only, not quotes. Ask each candidate for a fixed quote against this brief.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap"><footer>Lumen Reach is a working title for an original game. Contact details are shared directly with shortlisted candidates.</footer></div>
+</section>
+
+<script>
+{
+  const st = document.getElementById('stars');
+  let s = 12345;
+  const r = () => (s = s * 16807 % 2147483647) / 2147483647;
+  let h = '';
+  for (let i = 0; i < 90; i++) {
+    const x = r() * 740, y = r() * 400, rad = r() < .9 ? .8 : 1.6;
+    if (Math.hypot(x - 300, y - 250) < 160) continue;
+    h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad}" opacity="${(.35 + r() * .6).toFixed(2)}"/>`;
+  }
+  st.innerHTML = h;
+  const wave = document.getElementById('wave');
+  const rows = [[80, '#7fdcff', [1, 1, 1]], [150, '#b388ff', [.12, 1, 1]], [220, '#ff7a4d', [.05, .15, 1]]];
+  let w = '';
+  for (const [y, col, lv] of rows) {
+    let top = '', bot = '';
+    for (let x = 80; x <= 500; x += 4) {
+      const seg = x < 210 ? 0 : x < 360 ? 1 : 2;
+      const a = 22 * lv[seg] * (.55 + .45 * Math.abs(Math.sin(x * .07 + y) * Math.cos(x * .023)));
+      top += `${x},${(y - a).toFixed(1)} `;
+      bot = `${x},${(y + a).toFixed(1)} ` + bot;
+    }
+    w += `<polygon points="${top}${bot}" fill="${col}" opacity=".8"/>`;
+  }
+  wave.innerHTML = w;
+}
+</script>
