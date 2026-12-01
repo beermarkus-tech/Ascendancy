@@ -308,7 +308,8 @@ function build(newSeed) {
   const drops = new T.LineSegments(dropGeo, new T.LineBasicMaterial({color: 0x56658a, transparent: true, opacity: .35}));
   root.add(drops);
   for (const s of G.stars) {
-    s.sprite = new T.Sprite(new T.SpriteMaterial({map: glowTex, color: new T.Color(STARCOL[s.cls]), transparent: true, blending: T.AdditiveBlending, depthWrite: false}));
+    s.starCol = new T.Color(STARCOL[s.cls]);
+    s.sprite = new T.Sprite(new T.SpriteMaterial({map: glowTex, color: s.starCol.clone(), transparent: true, blending: T.AdditiveBlending, depthWrite: false}));
     root.add(s.sprite);
     if (s.owner >= 0) {
       s.glow = new T.Sprite(new T.SpriteMaterial({map: softTex, color: new T.Color(FAC[s.owner].col), transparent: true, opacity: .2, blending: T.AdditiveBlending, depthWrite: false}));
@@ -537,7 +538,7 @@ function help() {
     <b>Long-press</b><span>Inspect: full details</span>
     <b>Drag a fleet icon</b><span>Onto a star to plan and send a route</span>
     <b>Chart</b><span>Flatten the cluster into a 2D map and back</span>
-    <b>Lens</b><span>Normal · Territory · Lanes</span>
+    <b>Lens</b><span>Normal · Territory (white lanes = borders between factions) · Lanes</span>
   </div>
   <p style="color:var(--dim);font-size:13px">Mouse: drag rotates, right-drag pans, wheel zooms. All systems, factions and names are generated sample data.</p>
   <div class="acts"><button class="on" id="mOk">Start exploring</button></div>`);
@@ -578,8 +579,12 @@ function makeTrial(type, mode, usedSet) {
 }
 function startTest() {
   const used = new Set(), trials = [];
-  for (const type of Object.keys(TT)) { const first = Math.random() < .5; trials.push(makeTrial(type, first, used), makeTrial(type, !first, used)); }
-  for (let i = trials.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [trials[i], trials[j]] = [trials[j], trials[i]]; }
+  // two blocks; within block 1, half the task types start in 3D and half in Chart; block 2 swaps them
+  const types = Object.keys(TT).sort(() => Math.random() - .5), startChart = Math.random() < .5;
+  const block1 = types.map((t, k) => makeTrial(t, (k % 2 === 0) === startChart, used));
+  const block2 = types.slice().reverse().map(t => makeTrial(t, !block1.find(x => x.type === t).mode, used));
+  block1.forEach(t => t.rep = 1); block2.forEach(t => t.rep = 2);
+  trials.push(...block1, ...block2);
   test = {trials: trials.filter(Boolean), k: 0, res: [], live: false};
   state.sel = -1; state.selFleet = null; state.preview = null; hideCard();
   $('#bChart').disabled = true; $('#bNew').disabled = true; $('#bTest').disabled = true;
@@ -589,7 +594,7 @@ function prompt(tr) {
   const S = G.stars, n = i => `<b>${esc(S[i].name)}</b>`;
   if (tr.type === 'route') return `Tap the <b>fastest route</b> from ${n(tr.A)} to ${n(tr.B)}, star by star. Fewest cycles wins, not fewest jumps.`;
   if (tr.type === 'count') return `How many lanes of any kind connect to ${n(tr.X)}?`;
-  if (tr.type === 'border') return `Tap any <b style="color:${FAC[tr.F].col}">${esc(FAC[tr.F].short)}</b> system that has a lane into <b style="color:${FAC[0].col}">your</b> territory.`;
+  if (tr.type === 'border') return `Tap any <b style="color:${FAC[tr.F].col}">${esc(FAC[tr.F].short)}</b> system that has an open lane (not dormant) straight into one of <b style="color:${FAC[0].col}">your</b> systems.`;
   if (tr.type === 'deep') return `Tap a system linked to ${n(tr.X)} by a <b style="color:${LANE.deep.col}">Deep</b> lane.`;
 }
 function nextTrial() {
@@ -634,14 +639,25 @@ function testTap(i) {
   }
   if (tr.type === 'border' || tr.type === 'deep') {
     if (tr.valid.includes(i)) finishTrial(true, tr.errors ? tr.errors + ' wrong tap(s) first' : '');
-    else { tr.errors++; toast('Not that one'); if (tr.errors >= 3) finishTrial(false, '3 wrong taps'); }
+    else {
+      tr.errors++;
+      const st = G.stars[i];
+      let why;
+      if (tr.type === 'border') {
+        if (st.owner !== tr.F) why = `${st.name} is ${st.owner >= 0 ? FAC[st.owner].short : 'unclaimed'}, not ${FAC[tr.F].short}`;
+        else why = st.lanes.some(L => L.type === 'dormant' && G.stars[other(L, i)].owner === 0) ? `${st.name} only touches you by a dormant lane` : `${st.name} has no lane into your systems`;
+      } else why = `No Deep lane between ${G.stars[tr.X].name} and ${st.name}`;
+      (tr.wrongWhy = tr.wrongWhy || []).push(why);
+      toast(why);
+      if (tr.errors >= 3) finishTrial(false, '3 wrong taps');
+    }
   }
 }
 function finishTrial(ok, note) {
   const tr = test.trials[test.k];
   if (!test.live) return;
   test.live = false;
-  test.res.push({type: tr.type, mode: tr.mode ? 'Chart' : '3D', ok, sec: +((performance.now() - tr.t0) / 1000).toFixed(1), note: note || ''});
+  test.res.push({type: tr.type, mode: tr.mode ? 'Chart' : '3D', rep: tr.rep || 0, ok, sec: +((performance.now() - tr.t0) / 1000).toFixed(1), note: note || '', why: tr.wrongWhy || []});
   $('#task').hidden = true;
   toast(ok ? '✓ Correct' : '✗ ' + (note || 'Missed'));
   test.k++;
@@ -669,7 +685,8 @@ function finishTest() {
     <div class="acts"><button id="mCopy" class="on">Copy summary</button><button id="mClose">Close</button></div>`);
   const sum = () => {
     const lines = [`Lumen starmap test · cluster ${seed} · ${new Date().toISOString().slice(0, 16)}`, `Screen ${innerWidth}x${innerHeight} @${devicePixelRatio}x · ${navigator.userAgent.match(/\(([^)]+)\)/)?.[1] || ''}`];
-    for (const r of res) lines.push(`${r.mode.padEnd(5)} ${TT[r.type].padEnd(14)} ${r.ok ? 'OK ' : 'MISS'} ${String(r.sec).padStart(5)} s ${r.note}`);
+    lines.push('v2 · counterbalanced order · #1/#2 = first or second time this task type was seen');
+    for (const r of res) { lines.push(`${r.mode.padEnd(5)} #${r.rep} ${TT[r.type].padEnd(14)} ${r.ok ? 'OK ' : 'MISS'} ${String(r.sec).padStart(5)} s ${r.note}`); for (const w of r.why) lines.push(`        wrong tap: ${w}`); }
     lines.push(`Avg 3D ${a3.toFixed(1)} s (${okc('3D')}) · Avg Chart ${a2.toFixed(1)} s (${okc('Chart')})`);
     lines.push('Ratings: ' + Q.map(([k]) => `${k}=${ratings[k] || '-'}`).join(' '));
     $('#sum').value = lines.join('\n');
@@ -698,6 +715,7 @@ $('#bTest').onclick = () => {
 
 // ---------------------------------------------------------------- frame
 const cTmp = new T.Color(), WHITE = new T.Color('#ffffff'), GREY = new T.Color('#4a5470');
+const FACCOL = FAC.map(f => new T.Color(f.col));
 const up = new T.Vector3(0, 1, 0), qd = new T.Vector3();
 let last = performance.now();
 function resize() { ren.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }
@@ -725,6 +743,7 @@ function frame(now) {
     const sc = (s.capital ? 2.3 : 1.7) * (.55 + kd * .45) * (s.i === state.sel ? 1.35 : 1);
     s.sprite.scale.set(sc, sc, 1);
     s.sprite.material.opacity = lens === 2 ? .55 : 1;
+    s.sprite.material.color.copy(lens === 1 ? (s.owner >= 0 ? FACCOL[s.owner] : GREY) : s.starCol);
     if (s.glow) { s.glow.position.copy(s.cur); const g = 9 * (.7 + kd * .3); s.glow.scale.set(g, g, 1); s.glow.material.opacity = lens === 1 ? .42 : lens === 2 ? .06 : .17; }
   }
   // lanes
@@ -740,7 +759,11 @@ function frame(now) {
     L.mesh.position.addVectors(A, B).multiplyScalar(.5);
     L.mesh.quaternion.setFromUnitVectors(up, qd.normalize());
     let w = 1, op = L.type === 'dormant' ? .4 : .62, col = L.colBase;
-    if (lens === 1) { col = GREY; op = .4; w = .8; }
+    if (lens === 1) {
+      const oa = S[L.a].owner, ob = S[L.b].owner;
+      if (oa >= 0 && ob >= 0 && oa !== ob && L.type !== 'dormant') { col = WHITE; op = .95; w = 1.5; }
+      else { col = GREY; op = .4; w = .8; }
+    }
     if (lens === 2) { op = L.type === 'dormant' ? .7 : 1; w = 1.7; }
     const touch = state.sel >= 0 && (L.a === state.sel || L.b === state.sel);
     if (touch) { op = 1; w *= 1.7; if (lens === 1) col = L.colBase; }

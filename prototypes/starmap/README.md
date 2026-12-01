@@ -30,3 +30,20 @@
 3. Copy the summary from the results screen and paste it into `results/` (one file per tester) or send it over.
 
 Decision rule: if 3D is much slower or less accurate than Chart Mode but rated as more enjoyable, keep 3D for atmosphere and make Chart Mode the default planning view. If 3D is slower *and* not rated as more enjoyable, simplify the 3D presentation.
+
+## Results log
+
+| Date | Tester / device | Test version | Avg 3D | Avg Chart | Accuracy 3D / Chart | Ratings (enjoy / find / chart) |
+|---|---|---|---:|---:|---|---|
+| 2026-12-01 | Tester 1 · Galaxy Tab S10 Ultra (in-app browser) | v1 | 6.8 s | 13.5 s | 3/4 · 3/4 | 5 / 5 / 3 |
+
+**Tester 1 notes:**
+- 3D was faster and rated highly. Chart Mode was only rated "useful" at 3.
+- *Border system* failed in **both** views with 3 wrong taps each. Likely causes: star colours (spectral class) resembling faction colours, faction borders not being visible, and an ambiguity about dormant lanes.
+- v1 didn't balance task order: 3 of 4 task types were seen in Chart Mode first, which favours 3D through practice.
+
+**Changes in test v2:**
+- Counterbalanced order: each task type is seen once early and once late, and each view goes first for half the types.
+- Wrong taps explain themselves ("Velven is Halcyon, not Ixari") and are logged in the summary.
+- The Territory lens tints stars by owner and draws lanes between factions in white.
+- The border prompt now says "open lane (not dormant)".
