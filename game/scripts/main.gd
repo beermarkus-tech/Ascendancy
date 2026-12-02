@@ -36,7 +36,10 @@ var tile_mi: MeshInstance3D
 var tile_mat: ShaderMaterial
 var bld_root: Node3D
 var fx_root: Node3D
-var ghost: MeshInstance3D
+var ghost: Node3D
+var bscenes := {}
+var idle_cache := {}
+var tile_rad := 0.3
 var ghost_ok_mat: StandardMaterial3D
 var ghost_bad_mat: StandardMaterial3D
 var bmesh := {}
@@ -100,21 +103,23 @@ func _ready() -> void:
 
 # ================================================================ world
 func _build_world() -> void:
+	var dbg := OS.get_cmdline_user_args()
 	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	var sky_mat := ShaderMaterial.new()
-	sky_mat.shader = _sky_shader()
-	sky.sky_material = sky_mat
-	env.sky = sky
+	# Plain black background + star sphere: the Sky pipeline renders much brighter on the
+	# mobile renderer and reflects off every surface as a milky haze.
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.004, 0.006, 0.014)
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.45, 0.52, 0.72)
-	env.ambient_light_energy = 0.7
+	env.ambient_light_energy = 0.45
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.glow_enabled = true
-	env.glow_intensity = 0.9
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 0.85
+	env.glow_intensity = 0.55
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.2
+	if "--noglow" in dbg:
+		env.glow_enabled = false
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -125,6 +130,19 @@ func _build_world() -> void:
 	sun.light_energy = 1.45
 	sun.light_color = Color(1.0, 0.96, 0.9)
 	sun_dir = sun.global_transform.basis.z.normalized()
+
+	var stars := MeshInstance3D.new()
+	var ssm := SphereMesh.new()
+	ssm.radius = 400.0
+	ssm.height = 800.0
+	ssm.radial_segments = 32
+	ssm.rings = 16
+	stars.mesh = ssm
+	var stm := ShaderMaterial.new()
+	stm.shader = _sky_shader()
+	stars.material_override = stm
+	add_child(stars)
+	stars.visible = not ("--nostars" in dbg)
 
 	cam = Camera3D.new()
 	cam.fov = 40.0
@@ -164,24 +182,26 @@ func _build_world() -> void:
 	cloud_mat.shader = _cloud_shader()
 	clouds.material_override = cloud_mat
 	globe.add_child(clouds)
+	clouds.visible = not ("--noclouds" in dbg)
 
 	var atmo := MeshInstance3D.new()
 	var am := SphereMesh.new()
-	am.radius = 1.09
-	am.height = 2.18
+	am.radius = 1.07
+	am.height = 2.14
 	atmo.mesh = am
 	var amat := ShaderMaterial.new()
 	amat.shader = _atmo_shader()
 	amat.set_shader_parameter("sun_dir", sun_dir)
 	atmo.material_override = amat
 	add_child(atmo)
+	atmo.visible = not ("--noatmo" in dbg)
 
 	bld_root = Node3D.new()
 	globe.add_child(bld_root)
 	fx_root = Node3D.new()
 	globe.add_child(fx_root)
 
-	ghost = MeshInstance3D.new()
+	ghost = Node3D.new()
 	ghost.visible = false
 	globe.add_child(ghost)
 	ghost_ok_mat = StandardMaterial3D.new()
@@ -214,15 +234,18 @@ func _add_orbiting_ship() -> void:
 func _sky_shader() -> Shader:
 	var s := Shader.new()
 	s.code = """
-shader_type sky;
-float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453); }
-void sky() {
-	vec3 d = EYEDIR;
-	vec3 c = vec3(0.012, 0.016, 0.035) + vec3(0.05, 0.04, 0.12) * pow(max(0.0, dot(d, normalize(vec3(0.6, 0.3, -0.7)))), 6.0);
+shader_type spatial;
+render_mode unshaded, cull_front, depth_draw_never, fog_disabled;
+varying vec3 dir;
+float h(vec3 p3) { p3 = fract(p3 * 0.1031); p3 += dot(p3, p3.zyx + 31.32); return fract((p3.x + p3.y) * p3.z); }
+void vertex() { dir = normalize(VERTEX); }
+void fragment() {
+	vec3 d = normalize(dir);
+	vec3 c = vec3(0.0004, 0.0006, 0.0014) + vec3(0.004, 0.003, 0.011) * pow(max(0.0, dot(d, normalize(vec3(0.6, 0.3, -0.7)))), 6.0);
 	vec3 g = floor(d * 260.0);
 	float n = h(g);
 	c += step(0.9975, n) * vec3(0.75, 0.8, 1.0) * (0.4 + 0.6 * h(g + 3.1));
-	COLOR = c;
+	ALBEDO = c;
 }
 """
 	return s
@@ -330,18 +353,23 @@ func _atmo_shader() -> Shader:
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_back;
 uniform vec3 sun_dir = vec3(-0.7, 0.4, 0.55);
+uniform float atmo_strength = 0.55;
 void fragment() {
-	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
 	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	float d = dot(wn, normalize(sun_dir));
 	vec3 col = mix(vec3(1.0, 0.45, 0.2), vec3(0.35, 0.65, 1.0), smoothstep(-0.1, 0.45, d));
-	ALBEDO = col * f * smoothstep(-0.45, 0.25, d) * 1.25 + vec3(0.04, 0.08, 0.2) * f * 0.35;
+	ALBEDO = col * f * smoothstep(-0.45, 0.25, d) * atmo_strength;
 }
 """
 	return s
 
 
 func _make_building_meshes() -> void:
+	for k in BLD_COL:
+		var path := "res://assets/buildings/%s.glb" % k
+		if ResourceLoader.exists(path):
+			bscenes[k] = load(path)
 	var m: Dictionary = {}
 	var hub := CylinderMesh.new(); hub.top_radius = 0.07; hub.bottom_radius = 0.095; hub.height = 0.16; hub.radial_segments = 6
 	var hab := SphereMesh.new(); hab.radius = 0.08; hab.height = 0.08; hab.is_hemisphere = true; hab.radial_segments = 12; hab.rings = 6
@@ -392,6 +420,10 @@ func start_game(p_seed: int, p_profile: String, p_freq: int) -> void:
 	var nodes := 3 if freq <= 2 else 5
 	var tiles := PlanetGen.generate(geo, seed_val, profile, nodes)
 	game = PlanetGame.new(tiles, geo.neighbors)
+	var acc := 0.0
+	for t in geo.count():
+		acc += geo.centers[t].distance_to(geo.corners[t][0])
+	tile_rad = acc / geo.count()
 	planet_name = PlanetGen.NAMES[seed_val % PlanetGen.NAMES.size()]
 	selected = "HUB"
 	hover_tile = -1
@@ -491,14 +523,59 @@ func _rebuild_buildings() -> void:
 		ch.queue_free()
 	for t in game.bld:
 		var k: String = game.bld[t]
-		var mi := MeshInstance3D.new()
-		mi.mesh = bmesh[k]
 		var working: bool = game.staffed.has(t) or game.cycle == 0
 		if k == "DIG" and int(game.dug.get(t, 0)) >= R.DIG_MAX:
 			working = false
-		mi.material_override = bmat[k] if working else bmat_idle[k]
-		mi.transform = _tile_xform(t, _mesh_height(k) * 0.5)
-		bld_root.add_child(mi)
+		bld_root.add_child(_make_bnode(k, t, "" if working else "idle"))
+
+
+## A building on tile t. mode: "" normal, "idle" (dimmed), "ok"/"bad" (drag ghost)
+func _make_bnode(k: String, t: int, mode: String) -> Node3D:
+	if bscenes.has(k):
+		var node := (bscenes[k] as PackedScene).instantiate() as Node3D
+		var n: Vector3 = geo.centers[t]
+		var yaw := float((t * 37) % 6) * PI / 3.0 + 0.3
+		var b := Basis(Quaternion(Vector3.UP, n)) * Basis(Vector3.UP, yaw)
+		node.transform = Transform3D(b.scaled(Vector3.ONE * tile_rad * 0.52), n * _top_r(t))
+		if mode != "":
+			_override_mats(node, mode)
+		return node
+	var mi := MeshInstance3D.new()
+	mi.mesh = bmesh[k]
+	mi.material_override = {"": bmat[k], "idle": bmat_idle[k], "ok": ghost_ok_mat, "bad": ghost_bad_mat}[mode]
+	mi.transform = _tile_xform(t, _mesh_height(k) * 0.5)
+	return mi
+
+
+func _override_mats(node: Node, mode: String) -> void:
+	if node is MeshInstance3D and node.mesh:
+		var mi := node as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(i)
+			var o: Material
+			if mode == "ok":
+				o = ghost_ok_mat
+			elif mode == "bad":
+				o = ghost_bad_mat
+			else:
+				o = _idle_version(m)
+			mi.set_surface_override_material(i, o)
+	for ch in node.get_children():
+		_override_mats(ch, mode)
+
+
+func _idle_version(m: Material) -> Material:
+	if m == null:
+		return null
+	var id := m.get_instance_id()
+	if not idle_cache.has(id):
+		var d := m.duplicate() as Material
+		if d is BaseMaterial3D:
+			var bm := d as BaseMaterial3D
+			bm.albedo_color = bm.albedo_color.darkened(0.55)
+			bm.emission_energy_multiplier *= 0.05
+		idle_cache[id] = d
+	return idle_cache[id]
 
 
 # ================================================================ picking & preview
@@ -536,9 +613,9 @@ func _show_preview(key: String, t: int) -> void:
 		return
 	var err := game.place_error(key, t)
 	ghost.visible = true
-	ghost.mesh = bmesh[key]
-	ghost.material_override = ghost_ok_mat if err == "" else ghost_bad_mat
-	ghost.transform = _tile_xform(t, _mesh_height(key) * 0.5)
+	for ch in ghost.get_children():
+		ch.queue_free()
+	ghost.add_child(_make_bnode(key, t, "ok" if err == "" else "bad"))
 	var bdef: Dictionary = R.BUILDINGS[key]
 	var txt := "[b]%s[/b] on %s\n" % [bdef["name"], R.TILE_NAMES[game.tiles[t]]]
 	if err != "":
@@ -923,7 +1000,7 @@ func _build_ui() -> void:
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_left = 18
 	bottom.offset_right = -18
-	bottom.offset_top = -126
+	bottom.offset_top = -188
 	bottom.offset_bottom = -16
 	bottom.add_theme_constant_override("separation", 10)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -934,7 +1011,13 @@ func _build_ui() -> void:
 	bottom.add_child(tray)
 	for k in ["HUB"] + R.BUILD_ORDER + ["TFM"]:
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(124, 110)
+		b.custom_minimum_size = Vector2(124, 172)
+		var icon_path := "res://assets/buildings/icons/%s.png" % k
+		if ResourceLoader.exists(icon_path):
+			b.icon = load(icon_path)
+			b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+			b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			b.add_theme_constant_override("icon_max_width", 76)
 		b.add_theme_font_size_override("font_size", 18)
 		b.button_down.connect(_tray_down.bind(k))
 		b.clip_text = false
@@ -976,8 +1059,8 @@ func _build_ui() -> void:
 
 	toast_lbl = Label.new()
 	toast_lbl.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	toast_lbl.offset_top = -190
-	toast_lbl.offset_bottom = -150
+	toast_lbl.offset_top = -250
+	toast_lbl.offset_bottom = -210
 	toast_lbl.offset_left = -600
 	toast_lbl.offset_right = 600
 	toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
