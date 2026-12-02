@@ -42,6 +42,10 @@ var ghost_bad_mat: StandardMaterial3D
 var bmesh := {}
 var bmat := {}
 var bmat_idle := {}
+var sun_dir := Vector3(-0.7, 0.4, 0.55)
+var cloud_mat: ShaderMaterial
+var orbit: Node3D
+var build_mode := 0.0
 
 # input state
 var touches := {}
@@ -118,8 +122,9 @@ func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	add_child(sun)
 	sun.look_at_from_position(Vector3(-4.0, 2.2, 3.0), Vector3.ZERO)
-	sun.light_energy = 1.35
+	sun.light_energy = 1.45
 	sun.light_color = Color(1.0, 0.96, 0.9)
+	sun_dir = sun.global_transform.basis.z.normalized()
 
 	cam = Camera3D.new()
 	cam.fov = 40.0
@@ -144,8 +149,21 @@ func _build_world() -> void:
 	tile_mi = MeshInstance3D.new()
 	tile_mat = ShaderMaterial.new()
 	tile_mat.shader = _tile_shader()
+	tile_mat.set_shader_parameter("sun_dir", sun_dir)
 	tile_mi.material_override = tile_mat
 	globe.add_child(tile_mi)
+
+	var clouds := MeshInstance3D.new()
+	var clm := SphereMesh.new()
+	clm.radius = 1.055
+	clm.height = 2.11
+	clm.radial_segments = 96
+	clm.rings = 48
+	clouds.mesh = clm
+	cloud_mat = ShaderMaterial.new()
+	cloud_mat.shader = _cloud_shader()
+	clouds.material_override = cloud_mat
+	globe.add_child(clouds)
 
 	var atmo := MeshInstance3D.new()
 	var am := SphereMesh.new()
@@ -154,6 +172,7 @@ func _build_world() -> void:
 	atmo.mesh = am
 	var amat := ShaderMaterial.new()
 	amat.shader = _atmo_shader()
+	amat.set_shader_parameter("sun_dir", sun_dir)
 	atmo.material_override = amat
 	add_child(atmo)
 
@@ -174,6 +193,22 @@ func _build_world() -> void:
 	ghost_bad_mat.albedo_color = Color(1.0, 0.4, 0.4, 0.55)
 	ghost_bad_mat.emission = Color(1.0, 0.25, 0.25)
 	_make_building_meshes()
+	_add_orbiting_ship()
+
+
+func _add_orbiting_ship() -> void:
+	var path := "res://assets/ships/frigate.glb"
+	if not ResourceLoader.exists(path):
+		return
+	var packed: PackedScene = load(path)
+	orbit = Node3D.new()
+	orbit.rotation = Vector3(0.35, 0.0, 0.18)
+	add_child(orbit)
+	var ship := packed.instantiate() as Node3D
+	ship.scale = Vector3.ONE * 0.22
+	ship.position = Vector3(1.7, 0.0, 0.0)
+	ship.rotation = Vector3(0.0, PI, 0.0)  # bow (+Y in Blender, -Z here) along the orbit
+	orbit.add_child(ship)
 
 
 func _sky_shader() -> Shader:
@@ -193,15 +228,97 @@ void sky() {
 	return s
 
 
+const NOISE_GLSL := """
+float hash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vnoise(vec3 x) {
+	vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+		mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p) { float a = 0.5; float s = 0.0; for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = p * 2.03 + vec3(1.7, 9.2, 3.1); a *= 0.5; } return s; }
+"""
+
+
 func _tile_shader() -> Shader:
 	var s := Shader.new()
 	s.code = """
 shader_type spatial;
 render_mode cull_disabled;
+uniform vec3 sun_dir = vec3(-0.7, 0.4, 0.55);
+uniform float build_mode = 0.0;
+varying vec3 lp;
+""" + NOISE_GLSL + """
+void vertex() { lp = VERTEX; }
 void fragment() {
-	ALBEDO = COLOR.rgb;
-	ROUGHNESS = 0.72;
-	EMISSION = COLOR.rgb * UV.x;
+	int type = int(UV2.x + 0.5);
+	vec3 p = normalize(lp);
+	float n = fbm(p * 7.0);
+	float n2 = fbm(p * 22.0 + 5.0);
+	vec3 alb = vec3(0.3);
+	float rough = 0.85;
+	float metal = 0.0;
+	vec3 emit = vec3(0.0);
+	if (type == 0) {        // Fertile: forest and meadow
+		alb = mix(vec3(0.03, 0.11, 0.035), vec3(0.16, 0.32, 0.08), n);
+		alb = mix(alb, vec3(0.015, 0.06, 0.025), smoothstep(0.5, 0.7, n2));
+	} else if (type == 1) { // Forge: basalt with lava veins
+		alb = mix(vec3(0.05, 0.035, 0.03), vec3(0.16, 0.08, 0.05), n);
+		float crack = 1.0 - smoothstep(0.0, 0.03, abs(n2 - 0.5));
+		emit = vec3(1.0, 0.32, 0.06) * crack * 1.5;
+		rough = 0.9;
+	} else if (type == 2) { // Resonant: ice and crystal
+		alb = mix(vec3(0.35, 0.52, 0.72), vec3(0.82, 0.92, 1.0), n);
+		rough = 0.22;
+		emit = vec3(0.25, 0.65, 1.0) * smoothstep(0.68, 0.82, n2) * 0.8;
+	} else if (type == 3) { // Plain: dust and stone
+		alb = mix(vec3(0.22, 0.19, 0.15), vec3(0.42, 0.37, 0.29), n);
+	} else if (type == 4) { // Barren: dead rock
+		alb = mix(vec3(0.02, 0.02, 0.025), vec3(0.075, 0.07, 0.075), n);
+		rough = 0.97;
+	} else {                // Node: ancient gold ruin with glowing rings
+		alb = mix(vec3(0.1, 0.075, 0.03), vec3(0.28, 0.2, 0.07), n);
+		metal = 0.6;
+		rough = 0.35;
+		float ring = 1.0 - smoothstep(0.0, 0.07, abs(fract(UV.y * 3.0) - 0.5));
+		emit = vec3(1.0, 0.75, 0.28) * ring * 1.6;
+	}
+	float state = COLOR.a;                  // 1 = allowed/neutral, lower = not allowed (build mode only)
+	alb = mix(alb, COLOR.rgb, build_mode * 0.5);
+	alb *= mix(1.0, state, build_mode);
+	emit *= mix(1.0, state, build_mode);
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float night = 1.0 - smoothstep(-0.3, 0.05, dot(wn, normalize(sun_dir)));
+	float city = UV2.y * step(0.74, vnoise(p * 110.0)) * night;
+	emit += vec3(1.0, 0.78, 0.42) * city * 2.2;
+	float edge = 1.0 - smoothstep(0.0, 0.09, UV.y);
+	emit += vec3(0.5, 0.86, 1.0) * edge * mix(0.05, 0.55, build_mode) * mix(1.0, state, build_mode);
+	emit += COLOR.rgb * UV.x;
+	ALBEDO = alb;
+	ROUGHNESS = rough;
+	METALLIC = metal;
+	EMISSION = emit;
+}
+"""
+	return s
+
+
+func _cloud_shader() -> Shader:
+	var s := Shader.new()
+	s.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_back, specular_disabled;
+uniform float opacity = 0.5;
+varying vec3 lp;
+""" + NOISE_GLSL + """
+void vertex() { lp = VERTEX; }
+void fragment() {
+	vec3 p = normalize(lp);
+	float t = TIME * 0.012;
+	vec3 q = vec3(p.x * cos(t) - p.z * sin(t), p.y, p.x * sin(t) + p.z * cos(t));
+	float c = fbm(q * 3.2 + vec3(fbm(q * 1.7)) * 1.6);
+	ALBEDO = vec3(0.9, 0.94, 1.0);
+	ROUGHNESS = 1.0;
+	ALPHA = smoothstep(0.52, 0.78, c) * opacity;
 }
 """
 	return s
@@ -212,9 +329,13 @@ func _atmo_shader() -> Shader:
 	s.code = """
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_back;
+uniform vec3 sun_dir = vec3(-0.7, 0.4, 0.55);
 void fragment() {
-	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = vec3(0.35, 0.65, 1.0) * f * 0.9;
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.6);
+	vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float d = dot(wn, normalize(sun_dir));
+	vec3 col = mix(vec3(1.0, 0.45, 0.2), vec3(0.35, 0.65, 1.0), smoothstep(-0.1, 0.45, d));
+	ALBEDO = col * f * smoothstep(-0.45, 0.25, d) * 1.25 + vec3(0.04, 0.08, 0.2) * f * 0.35;
 }
 """
 	return s
@@ -258,7 +379,7 @@ func _mesh_height(key: String) -> float:
 func _tile_xform(t: int, lift: float) -> Transform3D:
 	var n: Vector3 = geo.centers[t]
 	var b := Basis(Quaternion(Vector3.UP, n)).scaled(Vector3.ONE * bscale)
-	return Transform3D(b, n * (1.0 + lift * bscale))
+	return Transform3D(b, n * (_top_r(t) + lift * bscale))
 
 
 # ================================================================ game
@@ -308,48 +429,61 @@ func _rebuild_tiles() -> void:
 	for t in geo.count():
 		var tt: String = game.tiles[t]
 		var col: Color = TILE_COL[tt]
-		var glow := 0.45 if tt == "N" else 0.06
+		var glow := 0.0
 		if tool != "":
 			if legal.get(t, false):
-				col = col.lightened(0.12)
-				glow = maxf(glow, 0.45)
+				glow = 0.12
 			else:
 				col = col.darkened(0.4)
-				glow *= 0.3
 		if t == hover_tile:
-			col = col.lightened(0.25)
-			glow = 0.6
+			glow = 0.45
 		var lin := col.srgb_to_linear()
-		var side := col.darkened(0.6).srgb_to_linear()
+		lin.a = 1.0 if (tool == "" or legal.get(t, false)) else 0.35
+		var tid := float(TYPE_ID[tt])
+		var city := 0.0
+		if game.bld.has(t):
+			city = 1.0
+		else:
+			for nb in geo.neighbors[t]:
+				if game.bld.has(nb):
+					city = 0.35
+		var hr := _top_r(t)
 		var c: Vector3 = geo.centers[t]
 		var cs: PackedVector3Array = geo.corners[t]
 		var m := cs.size()
-		var top: Array[Vector3] = []
 		for k in m:
-			top.append(c.lerp(cs[k], 0.9).normalized())
-		for k in m:
-			var a := top[k]
-			var b := top[(k + 1) % m]
-			_v(st, c, c, lin, glow)
-			_v(st, a, a, lin, glow)
-			_v(st, b, b, lin, glow)
-			var a2 := a * 0.965
-			var b2 := b * 0.965
-			var sn := ((a + b) * 0.5 - c).normalized()
-			_v(st, a, sn, side, 0.0)
-			_v(st, a2, sn, side, 0.0)
-			_v(st, b2, sn, side, 0.0)
-			_v(st, a, sn, side, 0.0)
-			_v(st, b2, sn, side, 0.0)
-			_v(st, b, sn, side, 0.0)
+			var a: Vector3 = cs[k] * hr
+			var b: Vector3 = cs[(k + 1) % m] * hr
+			_v(st, c * hr, c, lin, glow, 1.0, tid, city)
+			_v(st, b, cs[(k + 1) % m], lin, glow, 0.0, tid, city)
+			_v(st, a, cs[k], lin, glow, 0.0, tid, city)
+			var a2: Vector3 = cs[k] * 0.985
+			var b2: Vector3 = cs[(k + 1) % m] * 0.985
+			var sn := ((a + b) * 0.5 - c * hr).normalized()
+			var wall := lin.darkened(0.35)
+			_v(st, a, sn, wall, 0.0, 0.0, tid, 0.0)
+			_v(st, b2, sn, wall, 0.0, 0.0, tid, 0.0)
+			_v(st, a2, sn, wall, 0.0, 0.0, tid, 0.0)
+			_v(st, a, sn, wall, 0.0, 0.0, tid, 0.0)
+			_v(st, b, sn, wall, 0.0, 0.0, tid, 0.0)
+			_v(st, b2, sn, wall, 0.0, 0.0, tid, 0.0)
 	tile_mi.mesh = st.commit()
 
 
-func _v(st: SurfaceTool, p: Vector3, n: Vector3, col: Color, glow: float) -> void:
+func _v(st: SurfaceTool, p: Vector3, n: Vector3, col: Color, glow: float, edge: float, tid: float, city: float) -> void:
 	st.set_color(col)
 	st.set_normal(n)
-	st.set_uv(Vector2(glow, 0.0))
+	st.set_uv(Vector2(glow, edge))
+	st.set_uv2(Vector2(tid, city))
 	st.add_vertex(p)
+
+
+const TYPE_ID := {"F": 0, "R": 1, "B": 2, "P": 3, "X": 4, "N": 5}
+const RELIEF := {"F": 0.008, "R": 0.02, "B": 0.013, "P": 0.004, "X": 0.026, "N": 0.016}
+
+
+func _top_r(t: int) -> float:
+	return 1.0 + float(RELIEF[game.tiles[t]])
 
 
 func _rebuild_buildings() -> void:
@@ -676,6 +810,13 @@ func _show_tile(t: int) -> void:
 
 
 func _process(delta: float) -> void:
+	var target := 1.0 if _active_tool() != "" and (tray_moved or selected != "") else 0.0
+	if absf(build_mode - target) > 0.001:
+		build_mode = move_toward(build_mode, target, delta * 4.0)
+		tile_mat.set_shader_parameter("build_mode", build_mode)
+		cloud_mat.set_shader_parameter("opacity", 0.5 * (1.0 - build_mode * 0.85))
+	if orbit:
+		orbit.rotate_object_local(Vector3.UP, delta * 0.12)
 	if touches.size() == 1 and not moved and not long_fired and Time.get_ticks_msec() - press_ms > 450:
 		long_fired = true
 		_long_press(press_pos)
