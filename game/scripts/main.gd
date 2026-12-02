@@ -49,6 +49,24 @@ var sun_dir := Vector3(-0.7, 0.4, 0.55)
 var cloud_mat: ShaderMaterial
 var orbit: Node3D
 var build_mode := 0.0
+var clouds: MeshInstance3D
+var atmo: MeshInstance3D
+var amat: ShaderMaterial
+var atmo_level := 1      # 0 off, 1 subtle (default), 2 normal
+var clouds_on := true
+var gallery: Control
+var gallery_img: TextureRect
+var gallery_cap: Label
+var gallery_i := 0
+const ATMO_NAMES := ["Off", "Subtle", "Normal"]
+const ATMO_STRENGTH := [0.0, 0.22, 0.55]
+const GALLERY := [
+	["res://assets/gallery/lumenwyrm_neutral.jpg", "Lumenwyrm Deep · neutral"],
+	["res://assets/gallery/lumenwyrm_pleased.jpg", "Lumenwyrm Deep · pleased: frills spread, brighter glow"],
+	["res://assets/gallery/lumenwyrm_threatened.jpg", "Lumenwyrm Deep · threatened: jaw open, crest raised, warning glow"],
+	["res://assets/gallery/frigate_sheet.jpg", "Your Frigate, assembled from its Shipwright parts"],
+	["res://assets/gallery/buildings_sheet.jpg", "The eight colony buildings"],
+]
 
 # input state
 var touches := {}
@@ -97,6 +115,9 @@ func _ready() -> void:
 	if shot_path != "":
 		_demo_setup()
 		shot_frames = 40
+		if "--gallery" in args:
+			_show_gallery()
+			_gallery_step(2)
 	elif not _seen_help():
 		_show_help()
 
@@ -171,7 +192,7 @@ func _build_world() -> void:
 	tile_mi.material_override = tile_mat
 	globe.add_child(tile_mi)
 
-	var clouds := MeshInstance3D.new()
+	clouds = MeshInstance3D.new()
 	var clm := SphereMesh.new()
 	clm.radius = 1.055
 	clm.height = 2.11
@@ -184,17 +205,18 @@ func _build_world() -> void:
 	globe.add_child(clouds)
 	clouds.visible = not ("--noclouds" in dbg)
 
-	var atmo := MeshInstance3D.new()
+	atmo = MeshInstance3D.new()
 	var am := SphereMesh.new()
 	am.radius = 1.07
 	am.height = 2.14
 	atmo.mesh = am
-	var amat := ShaderMaterial.new()
+	amat = ShaderMaterial.new()
 	amat.shader = _atmo_shader()
 	amat.set_shader_parameter("sun_dir", sun_dir)
 	atmo.material_override = amat
 	add_child(atmo)
 	atmo.visible = not ("--noatmo" in dbg)
+	_apply_view_settings()
 
 	bld_root = Node3D.new()
 	globe.add_child(bld_root)
@@ -330,7 +352,7 @@ func _cloud_shader() -> Shader:
 	s.code = """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, specular_disabled;
-uniform float opacity = 0.5;
+uniform float opacity = 0.4;
 varying vec3 lp;
 """ + NOISE_GLSL + """
 void vertex() { lp = VERTEX; }
@@ -776,7 +798,7 @@ func _tray_down(key: String) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if tray_drag != "" or modal.visible:
+	if tray_drag != "" or modal.visible or (gallery and gallery.visible):
 		return
 	if e is InputEventScreenTouch:
 		_touch(e.index, e.position, e.pressed)
@@ -891,7 +913,7 @@ func _process(delta: float) -> void:
 	if absf(build_mode - target) > 0.001:
 		build_mode = move_toward(build_mode, target, delta * 4.0)
 		tile_mat.set_shader_parameter("build_mode", build_mode)
-		cloud_mat.set_shader_parameter("opacity", 0.5 * (1.0 - build_mode * 0.85))
+		cloud_mat.set_shader_parameter("opacity", 0.4 * (1.0 - build_mode * 0.85))
 	if orbit:
 		orbit.rotate_object_local(Vector3.UP, delta * 0.12)
 	if touches.size() == 1 and not moved and not long_fired and Time.get_ticks_msec() - press_ms > 450:
@@ -912,8 +934,11 @@ func _process(delta: float) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and modal.visible:
-		_close_modal()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		if gallery and gallery.visible:
+			gallery.visible = false
+		elif modal.visible:
+			_close_modal()
 
 
 # ================================================================ UI
@@ -1227,10 +1252,104 @@ func _show_menu() -> void:
 		["New garden world", func(): start_game(randi() % 100000, "garden", 2)],
 		["New scorched world", func(): start_game(randi() % 100000, "scorched", 2)],
 		["New relic world (large)", func(): start_game(randi() % 100000, "relic", 3)],
+		["Gallery: aliens, ships, buildings", _show_gallery],
+		["Atmosphere: %s" % ATMO_NAMES[atmo_level], func():
+			atmo_level = (atmo_level + 1) % 3
+			_save_view_settings()
+			_show_menu()],
+		["Clouds: %s" % ("On" if clouds_on else "Off"), func():
+			clouds_on = not clouds_on
+			_save_view_settings()
+			_show_menu()],
 		["How to play", _show_help],
 		["Close", _close_modal],
 	])
 	modal.visible = true
+
+
+func _apply_view_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load("user://settings.cfg") == OK:
+		atmo_level = int(cf.get_value("view", "atmosphere", 1))
+		clouds_on = bool(cf.get_value("view", "clouds", true))
+	_refresh_view()
+
+
+func _refresh_view() -> void:
+	if atmo:
+		atmo.visible = atmo_level > 0
+		amat.set_shader_parameter("atmo_strength", ATMO_STRENGTH[atmo_level])
+	if clouds:
+		clouds.visible = clouds_on
+
+
+func _save_view_settings() -> void:
+	var cf := ConfigFile.new()
+	cf.load("user://settings.cfg")
+	cf.set_value("view", "atmosphere", atmo_level)
+	cf.set_value("view", "clouds", clouds_on)
+	cf.save("user://settings.cfg")
+	_refresh_view()
+
+
+# ---------------------------------------------------------------- gallery
+func _build_gallery() -> void:
+	gallery = Control.new()
+	gallery.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	gallery.visible = false
+	ui_root.add_child(gallery)
+	var bg := ColorRect.new()
+	bg.color = Color(0.008, 0.012, 0.03, 0.98)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	gallery.add_child(bg)
+	gallery_img = TextureRect.new()
+	gallery_img.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	gallery_img.offset_left = 40
+	gallery_img.offset_right = -40
+	gallery_img.offset_top = 30
+	gallery_img.offset_bottom = -120
+	gallery_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	gallery_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	gallery.add_child(gallery_img)
+	var row := HBoxContainer.new()
+	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	row.offset_left = 40
+	row.offset_right = -40
+	row.offset_top = -100
+	row.offset_bottom = -24
+	row.add_theme_constant_override("separation", 12)
+	gallery.add_child(row)
+	gallery_cap = Label.new()
+	gallery_cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gallery_cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	gallery_cap.add_theme_font_size_override("font_size", 24)
+	row.add_child(gallery_cap)
+	for it in [["‹ Previous", -1], ["Next ›", 1]]:
+		var b := Button.new()
+		b.text = it[0]
+		b.custom_minimum_size = Vector2(170, 70)
+		b.pressed.connect(_gallery_step.bind(it[1]))
+		row.add_child(b)
+	var close := Button.new()
+	close.text = "Close"
+	close.custom_minimum_size = Vector2(140, 70)
+	close.pressed.connect(func(): gallery.visible = false)
+	row.add_child(close)
+
+
+func _show_gallery() -> void:
+	_close_modal()
+	if gallery == null:
+		_build_gallery()
+	gallery.visible = true
+	_gallery_step(0)
+
+
+func _gallery_step(d: int) -> void:
+	gallery_i = posmod(gallery_i + d, GALLERY.size())
+	var it: Array = GALLERY[gallery_i]
+	gallery_img.texture = load(it[0]) if ResourceLoader.exists(it[0]) else null
+	gallery_cap.text = "%s   (%d / %d)" % [it[1], gallery_i + 1, GALLERY.size()]
 
 
 func _show_end() -> void:
