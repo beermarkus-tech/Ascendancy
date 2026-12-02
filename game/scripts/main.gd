@@ -103,6 +103,9 @@ var plain_shot := false
 
 
 func _ready() -> void:
+	if "--shipwright" in OS.get_cmdline_user_args():
+		get_tree().change_scene_to_file.call_deferred("res://scenes/shipwright.tscn")
+		return
 	_build_world()
 	_build_ui()
 	var args := OS.get_cmdline_user_args()
@@ -352,7 +355,8 @@ func _cloud_shader() -> Shader:
 	s.code = """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, specular_disabled;
-uniform float opacity = 0.4;
+uniform float opacity = 0.92;
+uniform vec3 sun_dir = vec3(-0.7, 0.4, 0.55);
 varying vec3 lp;
 """ + NOISE_GLSL + """
 void vertex() { lp = VERTEX; }
@@ -360,10 +364,14 @@ void fragment() {
 	vec3 p = normalize(lp);
 	float t = TIME * 0.012;
 	vec3 q = vec3(p.x * cos(t) - p.z * sin(t), p.y, p.x * sin(t) + p.z * cos(t));
-	float c = fbm(q * 3.2 + vec3(fbm(q * 1.7)) * 1.6);
-	ALBEDO = vec3(0.9, 0.94, 1.0);
+	float warp = fbm(q * 1.6);
+	float c = fbm(q * 2.6 + vec3(warp) * 1.8);
+	float cover = smoothstep(0.5, 0.6, c);                 // defined cloud banks with soft edges
+	float core = smoothstep(0.6, 0.78, c);                 // dense, bright centres
+	float tex = fbm(q * 14.0 + 3.0);
+	ALBEDO = mix(vec3(0.62, 0.68, 0.78), vec3(0.97, 0.98, 1.0), core) * (0.85 + 0.3 * tex);
 	ROUGHNESS = 1.0;
-	ALPHA = smoothstep(0.52, 0.78, c) * opacity;
+	ALPHA = clamp(cover * (0.55 + 0.45 * core) * (0.8 + 0.4 * tex), 0.0, 1.0) * opacity;
 }
 """
 	return s
@@ -913,7 +921,7 @@ func _process(delta: float) -> void:
 	if absf(build_mode - target) > 0.001:
 		build_mode = move_toward(build_mode, target, delta * 4.0)
 		tile_mat.set_shader_parameter("build_mode", build_mode)
-		cloud_mat.set_shader_parameter("opacity", 0.4 * (1.0 - build_mode * 0.85))
+		cloud_mat.set_shader_parameter("opacity", 0.92 * (1.0 - build_mode * 0.85))
 	if orbit:
 		orbit.rotate_object_local(Vector3.UP, delta * 0.12)
 	if touches.size() == 1 and not moved and not long_fired and Time.get_ticks_msec() - press_ms > 450:
@@ -1252,6 +1260,7 @@ func _show_menu() -> void:
 		["New garden world", func(): start_game(randi() % 100000, "garden", 2)],
 		["New scorched world", func(): start_game(randi() % 100000, "scorched", 2)],
 		["New relic world (large)", func(): start_game(randi() % 100000, "relic", 3)],
+		["Shipwright: design ships & battle", func(): get_tree().change_scene_to_file("res://scenes/shipwright.tscn")],
 		["Gallery: aliens, ships, buildings", _show_gallery],
 		["Atmosphere: %s" % ATMO_NAMES[atmo_level], func():
 			atmo_level = (atmo_level + 1) % 3

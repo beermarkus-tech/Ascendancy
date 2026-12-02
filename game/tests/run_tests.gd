@@ -137,5 +137,43 @@ func _init() -> void:
 			nodes += 1
 	check(tiles.size() == 42 and nodes == 3, "garden world: 42 tiles, 3 Nodes")
 
+	# --- shipwright: shapes, placement, stats, codes, rivals, battle
+	check(ShipRules.shape("Railgun", 1, false).size() == 3, "rotated railgun keeps 3 cells")
+	var rot_cells := ShipRules.shape("Railgun", 1, false)
+	check(Vector2i(0, 2) in rot_cells and Vector2i(0, 0) in rot_cells, "railgun rotated 90 degrees is vertical")
+	var sd := ShipDesign.new("Skiff", "Test")
+	check(sd.add("Railgun", Vector2i(0, 0), 1) == "", "vertical railgun fits a 2x4 skiff")
+	check(sd.add("Reactor", Vector2i(0, 0)) == "Overlaps another part", "overlap refused")
+	check(sd.add("Fusion Core", Vector2i(1, 3)) == "Doesn't fit inside the hull", "out of hull refused")
+	sd.add("Reactor", Vector2i(1, 0))
+	sd.add("Radiator", Vector2i(1, 1), 1)
+	var st := sd.stats()
+	check(st["cost"] == 7 and st["power_ok"] and st["overheat"] == 0 and st["dice"] == 2, "Spark-style skiff stats %s" % str(st))
+	var fr := ShipDesign.new("Frigate", "Odd")
+	check(fr.add("Quiet Hull", Vector2i(1, 0)) == "", "oddity placed")
+	check(fr.add("Swap Knot", Vector2i(1, 2)) == "Only one Oddity per ship", "one oddity per ship")
+	var code := sd.to_code()
+	var back := ShipDesign.from_code(code)
+	check(back != null and back.parts.size() == sd.parts.size() and back.stats()["cost"] == sd.stats()["cost"], "design code round-trips")
+	check(ShipDesign.from_code("LR1-garbage") == null, "bad code rejected")
+	var rv := Battle.rivals()
+	var costs := {"Ghost Choir": 29, "Lance Pack": 22, "Iron Wall": 28}
+	for k in rv:
+		var tot := 0
+		for d in rv[k]["fleet"]:
+			check(d.legal(), "%s/%s is power-legal" % [k, d.name])
+			check(d.stats()["overheat"] == 0, "%s/%s has no overheat" % [k, d.name])
+			tot += int(d.stats()["cost"])
+		check(tot == costs[k], "%s costs %d (got %d)" % [k, costs[k], tot])
+	# plating soaks the first kinetic hits: a railgun skiff can't scratch an Anvil early on
+	var anvil: ShipDesign = rv["Iron Wall"]["fleet"][0]
+	check(anvil.stats()["plating"] == 3 and anvil.stats()["hp"] == 20, "Anvil: 3 plating, 20 HP")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var outcome := Battle.fight(rv["Lance Pack"]["fleet"], rv["Iron Wall"]["fleet"], rng, true)
+	check(outcome["result"] in [0.0, 0.5, 1.0] and outcome["log"].size() > 2, "battle resolves with a log")
+	var wr := Battle.win_rate(rv["Ghost Choir"]["fleet"], rv["Ghost Choir"]["fleet"], 200, 9)
+	check(wr > 0.3 and wr < 0.7, "mirror match is roughly even (%.2f)" % wr)
+
 	print("tests: %d passed, %d failed" % [passes, fails])
 	quit(1 if fails > 0 else 0)
